@@ -8,6 +8,18 @@ const durMax = s => { const d = IT[s.id].dur; return d ? Math.round(d * (1 + .25
 const nuevo = (id, n = 1, q = 1) => { const s = { id, n }; if (IT[id].dur) { s.q = q; s.d = durMax(s); } return s; };
 const cuenta = (id, inv = G.j.inv) => { let n = 0; for (const s of inv) if (s && s.id === id) n += s.n; return n; };
 const lleva = id => G.j.inv.some(s => s && s.id === id);
+// ----- Lo guardado en los cofres de tu casa también cuenta para fabricar y construir -----
+const RCOF = 20, COF = { t: 0, k: '', m: {}, j: null };
+const cofres = () => { const j = G.j; if (!G.w || enCripta()) return []; return G.w.ofi.filter(s => PZ[s.id].usa === 'cofre' && s.inv && hyp(s.x + .5 - j.x, s.y + .5 - j.y) <= RCOF && !Red.enUso(s)).sort((a, b) => hyp(a.x - j.x, a.y - j.y) - hyp(b.x - j.x, b.y - j.y)); };
+function enCofres() { const n = performance.now(); if (COF.j === G.j && n < COF.t) return COF.m; const m = {}; for (const s of cofres()) for (const q of s.inv) if (q && apilable(q)) m[q.id] = (m[q.id] || 0) + q.n; COF.m = m; COF.j = G.j; COF.t = n + 150; COF.k = JSON.stringify(m); return m; }
+const apilable = s => IT[s.id].st > 1;
+const tengo = id => cuenta(id) + (enCofres()[id] || 0);
+// gasta primero lo que llevas encima y después lo de los cofres, del más cercano al más lejano
+function gastaMat(id, n) {
+  const k = Math.min(n, cuenta(id)); if (k) quitar(id, k); n -= k; if (n > 0) for (const s of cofres()) { const c = Math.min(n, cuenta(id, s.inv)); if (!c || !IT[id] || IT[id].st < 2) continue; quitar(id, c, s.inv); n -= c; s.tie = .15; if (G.vuelos.length < 14) G.vuelos.push({ ic: IT[id].ic, x: s.x + .5, y: s.y + .4, t: -G.vuelos.length * .03 }); if (n <= 0) break; } COF.t = 0; G.j.sucio = 1;
+}
+// partidas de cuando cabían menos por casilla: junta lo repetido una sola vez
+function junta(inv, eq = {}) { const usa = new Set(Object.values(eq)); for (let i = 0; i < inv.length; i++) { const a = inv[i]; if (!a || !apilable(a)) continue; for (let k = i + 1; k < inv.length && a.n < IT[a.id].st; k++) { const b = inv[k]; if (!b || b.id !== a.id || usa.has(b)) continue; const n = Math.min(b.n, IT[a.id].st - a.n); a.n += n; b.n -= n; if (!b.n) inv[k] = null; } } }
 function meter(inv, s, max = inv.length) {
   const I = IT[s.id], mia = inv === G.j.inv || inv.mia; if (mia) max = MOCH; if (I.st > 1) for (const o of inv) if (o && o.id === s.id && o.n < I.st) { const k = Math.min(s.n, I.st - o.n); o.n += k; s.n -= k; if (!s.n) return true; }
   // las cosas nuevas van primero a la mochila y el equipo a la barra

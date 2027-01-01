@@ -37,6 +37,7 @@ const Red = {
   cercaDe(x, y, R) { if (!this.on) return false; for (const p of todosJ()) if (p !== G.j && p.vida > 0 && hyp(p.x - x, p.y - y) < R) return true; return false; },
   choca(p) { for (const q of this.J.values()) if (q.listo && q.vida > 0 && !(q.rueda && q.rueda.t < .34) && hyp(q.x - p.x, (q.y - .5 - p.y) * .9) < .45 * (p.gr || 1)) return true; return false; },
   clave: s => s.esBarco ? 'b' + s.id : 'e' + idx(s.x, s.y),
+  enUso(s) { if (this.on) { const k = this.clave(s); for (const p of this.J.values()) if (p.usa === k && !p.aus) return true; } return false; },
   ocupado(s) { if (!this.on) return false; const k = this.clave(s); for (const p of this.J.values()) if (p.usa === k && !p.aus) { UI.pista('Lo está usando ' + p.nombre); Son.oir('error'); return true; } return false; },
   pasajero(b) { const C = []; for (const p of this.J.values()) if (p.listo && p.barco === b && !p.pas) C.push(p); if (!C.length || (this.cap === b && !C.some(p => p.id < this.id))) { this.cap = b; return 0; } this.cap = null; return 1; },
   sigue(e, de = this.id) { if (this.rol === 2) this.sal.push(['dom', e.id]); e.sigue = !e.sigue; e.due = de; e.casa = [e.x, e.y]; },
