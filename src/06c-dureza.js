@@ -17,13 +17,20 @@ const etapaDeC = (t, x, y) => { const D = CR[t]; if (D.jefe) return D.jefe > 100
 const maxFras = () => { const s = G.j.stats; return Math.min(7, 3 + Math.floor((Object.keys(s.jefes).length + Object.keys(s.mini).length) / 4)); };
 function frasco() {
   const j = G.j; if (j.fra || j.rueda || j.atk || j.atur > 0 || j.nada || j.barco || j.durm || j.vida <= 0) return; if (!(j.stats.fras > 0)) { UI.pista('Sin frascos. Descansa junto a una fogata encendida.'); Son.oir('error'); return; } if (j.vida >= j.vidaM - 1) { UI.pista('Ya estás entero'); return; }
-  j.fra = { t: 0 }; j.tensa = 0; j.gesto = { k: 'beber', t: 0, d: 1, ic: ['pocion', 'rojo'] }; const B = G.jefe; if (B && !B.acc && !(B.aturd > 0) && B.cd > .1 && Math.random() < .65) B.cd = .08; else for (const e of G.ents) if (e.alerta && !e.dom && !e.jefe && !e.aq && hyp(e.x - j.x, e.y - j.y) < 4 && Math.random() < .4) e.cd = Math.min(e.cd, .1);
+  j.fra = { t: 0 }; j.tensa = 0; j.gesto = { k: 'beber', t: 0, d: 1, ic: ['pocion', 'rojo'] }; if (Red.rol === 2) { Red.sal.push(['fr']); return; } provoca();
+}
+// beber delante de un enemigo lo invita a atacar
+function provoca() {
+  const j = G.j, B = jefeV(); if (B && !B.acc && !(B.aturd > 0) && B.cd > .1 && Math.random() < .65) B.cd = .08; else for (const e of G.ents) if (e.alerta && !e.dom && !e.jefe && !e.aq && hyp(e.x - j.x, e.y - j.y) < 4 && Math.random() < .4) e.cd = Math.min(e.cd, .1);
 }
 function pasoFrasco(dt) { const j = G.j, f = j.fra; if (!f) return; f.t += dt; if (!f.ok && f.t > .6) { f.ok = 1; j.stats.fras--; const c = Math.round(j.vidaM * .42); j.vida = Math.min(j.vidaM, j.vida + c); num(j.x, j.y - 1.6, '+' + c, '#8dff8a', 1); Son.oir('beber'); chispa(j.x, j.y - .5, 16, ['#ff8a7a', '#ffd9a0', '#fff'], { l: 1, g: -2, v: 1.6, t: .9 }); } if (f.t > .95) j.fra = null; }
-const enPelea = () => !!G.jefe || G.ents.some(e => e.alerta && !e.dom && e.hp > 0 && hyp(e.x - G.j.x, e.y - G.j.y) < 15);
+const enPelea = () => !!jefeV() || G.ents.some(e => e.alerta && !e.dom && e.hp > 0 && hyp(e.x - G.j.x, e.y - G.j.y) < 15);
 function descansar(s) {
-  const j = G.j, w = G.w; if (enPelea() || w.inva) { UI.pista('No puedes descansar con enemigos cerca'); Son.oir('error'); return; } UI.fundido(() => { j.vida = j.vidaM; j.ag = j.agM; j.veneno = j.fuego = 0; j.stats.fras = maxFras(); G.ents = G.ents.filter(e => e.dom); G.proy = []; G.zonas = []; w.nidoAct.clear(); for (const [i] of [...w.nidoT]) if (w.nidos[i] && w.nidos[i].resp) w.nidoT.delete(i); j.gesto = { k: 'leer', t: 0, d: 1.2, ic: ['antorcha'] }; if (s) chispa(s.x + .5, s.y + .3, 30, PAL.fuego, { l: 1, g: -3, v: 2, t: 1.2 }); Son.oir('logro'); UI.titular('Descansaste', 'Frascos llenos: ' + j.stats.fras + '. Los enemigos han vuelto.'); guardar(true); }, 620);
+  const j = G.j, w = G.w; if (enPelea() || w.inva) { UI.pista('No puedes descansar con enemigos cerca'); Son.oir('error'); return; } UI.fundido(() => { j.vida = j.vidaM; j.ag = j.agM; j.veneno = j.fuego = 0; j.stats.fras = maxFras(); if (Red.rol === 2) Red.sal.push(['desc']); else vuelven(); j.gesto = { k: 'leer', t: 0, d: 1.2, ic: ['antorcha'] }; if (s) chispa(s.x + .5, s.y + .3, 30, PAL.fuego, { l: 1, g: -3, v: 2, t: 1.2 }); Son.oir('logro'); UI.titular('Descansaste', 'Frascos llenos: ' + j.stats.fras + '. Los enemigos han vuelto.'); guardar(true); }, 620);
 }
 // Golpe crítico: el primer tajo a un enemigo aturdido
 const critico = (e, m) => { if (!(e.aturd > 0) || e.crit || e.dom) return m; e.crit = 1; G.lenta = Math.max(G.lenta || 0, .22); G.temb = Math.max(G.temb || 0, .3); G.j.inv0 = Math.max(G.j.inv0, .5); num(e.x, e.y - e.r - 2.1, '¡Crítico!', '#ffcf4a', 1); Son.oir('parada'); vibrar(45); chispa(e.x, e.y - .6, 26, ['#fff', '#ffe36b', '#ff6a4a'], { v: 6, l: 1 }); return m * (e.jefe ? 2.2 : 3); };
 const turnos = e => { let n = 0; for (const q of G.ents) if (q !== e && q.aq && !q.jefe && q.D.ia !== 'tira' && q.hp > 0) n++; return n; };
+
+// al descansar, los enemigos de la zona vuelven a su sitio (en grupo, no los que pelean con otro)
+function vuelven() { const j = G.j, w = G.w; if (!Red.on) { G.ents = G.ents.filter(e => e.dom); G.proy = []; G.zonas = []; w.nidoAct.clear(); } else { G.ents = G.ents.filter(e => e.dom || e.jefe || e.siervo || hyp(e.x - j.x, e.y - j.y) > 42 || todosJ().some(q => q !== j && q.vida > 0 && hyp(e.x - q.x, e.y - q.y) < 24)); } for (const [i] of [...w.nidoT]) if (w.nidos[i] && w.nidos[i].resp && (!Red.on || hyp(w.nidos[i].x - j.x, w.nidos[i].y - j.y) < 60)) w.nidoT.delete(i); }

@@ -70,7 +70,7 @@ const Disco = {
   }
 };
 function vibrar(ms) {
-  if (!Ajustes.vibra) return;
+  if (!Ajustes.vibra || (G.j && G.j.rem)) return; if (Pad.vibra(ms)) return;
   try { if (window.Nativo) window.Nativo.vibrar(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { }
 }
 const Ajustes = Object.assign({ musica: .5, efectos: .8, vibra: true, zoom: 0, zurdo: false, graf: 0, grafA: 3 }, (() => {
@@ -158,8 +158,9 @@ const Son = {
     dormir: s => { [392, 330, 294, 196].forEach((f, i) => s.tono(f, 1, { w: 'sine', v: .14, t: i * .3 })); }
   },
   oir(k, x, y) {
-    if (!this.c || !this.fxs[k]) return;
-    if (x !== undefined && G.j && hyp(x - G.j.x, y - G.j.y) > 15) return;
+    if (G.j && G.j.rem && x === undefined) { Red.a(G.j, ['so', k]); return; } if (x !== undefined) Red.cos(['ol', k, r2(x), r2(y)], x, y);
+    if (!this.c || !this.fxs[k]) return; const j = yo();
+    if (x !== undefined && j && hyp(x - j.x, y - j.y) > 15) return;
     const t = this.c.currentTime; if (t - (this.ult[k] || -9) < .045) return; this.ult[k] = t;
     this.fxs[k](this);
   },

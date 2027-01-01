@@ -3,14 +3,20 @@ package ve.brumafjord.juego;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
+import android.hardware.input.InputManager;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -31,6 +37,10 @@ import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
     private static final String SITIO = "juego.local";
     private WebView web;
+    private final Red red = new Red();
+    private final Mando mando = new Mando();
+    private WifiManager.MulticastLock candado;
+    private WifiManager.WifiLock despierto;
 
     @Override
     protected void onCreate(Bundle estado) {
@@ -74,6 +84,8 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+        InputManager im = (InputManager) getSystemService(Context.INPUT_SERVICE);
+        if (im != null) im.registerInputDeviceListener(mando, null);
         web.loadUrl("https://" + SITIO + "/index.html");
         ocultarBarras();
     }
@@ -116,10 +128,56 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         web.onResume();
+        web.evaluateJavascript("window.brumaVuelve&&window.brumaVuelve()", null);
+    }
+
+    // ---------- Control (PS5, Xbox y otros) ----------
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        return mando.tecla(e) || super.dispatchKeyEvent(e);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        return mando.mueve(e) || Mando.panelTactil(e) || super.dispatchGenericMotionEvent(e);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        return Mando.panelTactil(e) || super.dispatchTouchEvent(e);
+    }
+
+    /** Sin esto el wifi duerme entre paquetes y la partida va a tirones; también deja oír la búsqueda. */
+    @SuppressWarnings("deprecation")
+    private synchronized void wifiDespierto(boolean si) {
+        try {
+            WifiManager w = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (w == null) return;
+            if (candado == null) {
+                candado = w.createMulticastLock("brumafjord");
+                candado.setReferenceCounted(false);
+                despierto = w.createWifiLock(Build.VERSION.SDK_INT >= 29 ? WifiManager.WIFI_MODE_FULL_LOW_LATENCY : WifiManager.WIFI_MODE_FULL_HIGH_PERF, "brumafjord");
+                despierto.setReferenceCounted(false);
+            }
+            if (si) {
+                candado.acquire();
+                despierto.acquire();
+            } else {
+                if (candado.isHeld()) candado.release();
+                if (despierto.isHeld()) despierto.release();
+            }
+        } catch (RuntimeException e) {
+            // algunos teléfonos lo niegan: la partida sigue, solo con más retraso
+        }
     }
 
     @Override
     protected void onDestroy() {
+        InputManager im = (InputManager) getSystemService(Context.INPUT_SERVICE);
+        if (im != null) im.unregisterInputDeviceListener(mando);
+        red.buscar(false);
+        red.cerrar();
+        wifiDespierto(false);
         web.destroy();
         super.onDestroy();
     }
@@ -170,14 +228,97 @@ public class MainActivity extends Activity {
             archivo(clave).delete();
         }
 
+        // ----- partida por wifi -----
+        @JavascriptInterface
+        public int redAbrir(String info, int invitados) {
+            wifiDespierto(true);
+            return red.abrir(info, invitados);
+        }
+
+        @JavascriptInterface
+        public void redAnunciar(String info) {
+            red.anunciar(info);
+        }
+
+        @JavascriptInterface
+        public void redBuscar(boolean si) {
+            if (si) wifiDespierto(true);
+            red.buscar(si);
+        }
+
+        @JavascriptInterface
+        public String redHalladas() {
+            return red.halladas();
+        }
+
+        @JavascriptInterface
+        public void redUnir(String dir) {
+            wifiDespierto(true);
+            red.unir(dir);
+        }
+
+        @JavascriptInterface
+        public void redEnviar(int id, String texto) {
+            red.enviar(id, texto);
+        }
+
+        @JavascriptInterface
+        public String redLeer() {
+            return red.leer();
+        }
+
+        @JavascriptInterface
+        public void redEchar(int id) {
+            red.echar(id);
+        }
+
+        @JavascriptInterface
+        public void redCerrar() {
+            red.buscar(false);
+            red.cerrar();
+            wifiDespierto(false);
+        }
+
+        @JavascriptInterface
+        public String redDirecciones() {
+            return red.direcciones();
+        }
+
+        // ----- control -----
+        @JavascriptInterface
+        public String mando() {
+            return mando.lee();
+        }
+
+        /** Abre el teclado del teléfono en el campo que tiene el foco. */
+        @JavascriptInterface
+        public void teclado() {
+            runOnUiThread(() -> {
+                InputMethodManager t = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                web.requestFocus();
+                if (t != null) t.showSoftInput(web, InputMethodManager.SHOW_IMPLICIT);
+            });
+        }
+
         @JavascriptInterface
         @SuppressWarnings("deprecation")
         public void vibrar(int ms) {
-            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
-            if (v == null || !v.hasVibrator()) return;
+            vibra((Vibrator) getSystemService(Context.VIBRATOR_SERVICE), ms);
+        }
+
+        /** Vibra el control; devuelve false si ese control no puede. */
+        @JavascriptInterface
+        public boolean vibrarMando(int ms) {
+            return vibra(mando.vibrador(), ms);
+        }
+
+        @SuppressWarnings("deprecation")
+        private boolean vibra(Vibrator v, int ms) {
+            if (v == null || !v.hasVibrator()) return false;
             int t = Math.max(1, Math.min(ms, 400));
             if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(t, VibrationEffect.DEFAULT_AMPLITUDE));
             else v.vibrate(t);
+            return true;
         }
     }
 }

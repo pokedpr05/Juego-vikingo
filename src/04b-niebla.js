@@ -17,7 +17,7 @@ function trazaNiveles(w) {
 }
 const bloqueado = k => k < W * HS && G.w.niv && G.w.niv[k] > G.etapa;
 const bloqEn = (x, y) => { x = Math.floor(x); y = Math.floor(y); return enMapa(x, y) && bloqueado(idx(x, y)); };
-function etapaDe() { const J = G.j.stats.jefes; let e = 1; while (e < 10 && J[e]) e++; return Math.max(e, G.w.abierto || 1); }
+function etapaDe() { if (Red.rol === 2) return clamp(G.w.abierto || 1, 1, 10); const J = G.j.stats.jefes; let e = 1; while (e < 10 && J[e]) e++; return Math.max(e, G.w.abierto || 1); }
 const guardian = e => CR['jefe' + (e - 1)].n;
 function fijaEtapa() { G.etapa = etapaDe(); G.disp = null; G.velo = pintaVelo(); }
 // al caer un jefe: la niebla se retira en una onda desde donde murió

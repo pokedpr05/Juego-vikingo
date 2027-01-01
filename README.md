@@ -8,6 +8,22 @@ El combate es exigente, al estilo de los juegos souls: esquivas, paradas, críti
 
 Todo el arte se dibuja por código, sin imágenes externas. En Ajustes se elige la calidad gráfica; en automático baja sola si el teléfono no alcanza fluidez.
 
+## Jugar con amigos por wifi
+
+Hasta cuatro jugadores, sin internet y sin servidor: los teléfonos se conectan directamente entre ellos.
+
+1. Todos en el mismo wifi, o conectados a la zona wifi de uno de los teléfonos.
+2. Quien pone el mundo entra en **Jugar con amigos → Abrir mi mundo**, o lo abre desde la pausa.
+3. Los demás entran en **Jugar con amigos → Unirse** y tocan la partida. Si no aparece, escriben la dirección que sale en la pausa del anfitrión.
+
+Cada quien usa su propio vikingo y se queda con lo que consiga. El mundo se guarda en el teléfono del anfitrión. Todos necesitan la misma versión del juego.
+
+El anfitrión simula los enemigos; cada teléfono decide los golpes que recibe su jugador. El código está en `src/01b-red.js`, `src/09b-partida.js` y `android/.../Red.java`.
+
+## Control de PS5 y otros
+
+Se empareja por Bluetooth en los ajustes del teléfono. Funciona en el juego y en todos los menús. Los botones se cambian en **Pausa → Control**; si Android los nombra mal, esa pantalla también permite enseñárselos uno por uno. El código está en `src/09c-mando.js` y `android/.../Mando.java`.
+
 ## Instalar en Android
 
 1. Desde el teléfono, abre **Releases** en este repositorio.
