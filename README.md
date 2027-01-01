@@ -2,6 +2,8 @@
 
 Juego de supervivencia vikinga para teléfono, visto desde arriba y en pixel art. Funciona sin internet.
 
+Tiene diez biomas de la mitología nórdica: cinco en Midgard y cinco reinos a los que lleva la Raíz de Yggdrasil (Alfheim, Nidavellir, Niflheim, Helheim y Muspelheim). Cada uno tiene sus enemigos, un minijefe, un jefe y cinco misiones, y se abre al vencer al jefe anterior.
+
 ## Instalar en Android
 
 1. Desde el teléfono, abre **Releases** en este repositorio.
@@ -20,7 +22,7 @@ Las versiones nuevas se instalan encima y conservan las partidas.
 | `android/` | La app de Android que lo contiene |
 | `.github/workflows/apk.yml` | Genera el APK con cada cambio en `main` |
 
-Para cambiar armas, criaturas, recetas o jefes, edita `src/03-datos.js` y ejecuta `node tools/construir.js`.
+Para cambiar armas, criaturas, recetas o jefes, edita `src/03-datos.js` (Midgard) o `src/03b-reinos-datos.js` (reinos, minijefes y misiones) y ejecuta `node tools/construir.js`.
 
 ## Sobre la clave de firma
 

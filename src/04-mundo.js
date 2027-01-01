@@ -1,8 +1,9 @@
 // ---------- Mundo ----------
 OBJ_SPR.brokk = () => persona(LOOK.mercader, 0, 0);
 ob('brokk', 'brokk', 'usa', { r: .4, usa: 'tienda', n: 'Brokk, el mercader', luz: 50 });
-const W = 512, HS = 512, H = 608; // de HS en adelante están las criptas
-const AGUA = 0, BAJA = 1, ARENA = 2, PASTO = 3, BOSQUE = 4, BARRO = 5, NIEVE = 6, LLANO = 7, ROCA = 8, CAMINO = 9, LABRADA = 10, LOSA = 11, MURO = 12, CIENAGA = 13, TIERRA = 14;
+const W = 512, HS = 512, H = 944; // de HS a 608 están las criptas; de 608 en adelante, los reinos de Yggdrasil
+const AGUA = 0, BAJA = 1, ARENA = 2, PASTO = 3, BOSQUE = 4, BARRO = 5, NIEVE = 6, LLANO = 7, ROCA = 8, CAMINO = 9, LABRADA = 10, LOSA = 11, MURO = 12, CIENAGA = 13, TIERRA = 14, VACIO = 15, LUZT = 16, GRUTA = 17, HIELOS = 18, CENIZA = 19, BASAL = 20, LAVA = 21, LAGO = 22, GJOLL = 23;
+const LIQ = new Uint8Array(32); for (const t of [AGUA, BAJA, CIENAGA, LAVA, LAGO, GJOLL]) LIQ[t] = 1;
 const G = { j: null, w: null, t: 0, ents: [], proy: [], zonas: [], part: [], sueltos: [], nums: [], caidos: [], modo: 'titulo' };
 const idx = (x, y) => y * W + x;
 const enMapa = (x, y) => x >= 0 && y >= 0 && x < W && y < H;
@@ -11,11 +12,11 @@ function crearMundo(semilla) {
   const w = { semilla, ter: new Uint8Array(W * H), bio: new Uint8Array(W * H), ele: new Uint8Array(W * H), res: new Uint8Array(W * H), fijo: new Map(), camb: new Map(), pois: [], nidos: [], chunks: new Map(), terCamb: new Map() };
   let s = semillaTexto(String(semilla)), intento = 0;
   while (intento++ < 24) { generarTierra(w, s); if (ponerPois(w, s)) break; s = (s + 7919) >>> 0; w.res.fill(0); w.fijo.clear(); w.pois.length = 0; w.nidos.length = 0; }
-  w.s = s;
+  w.s = s; ponerGuaridas(w, s); crearReinos(w, s);
   return w;
 }
 function generarTierra(w, s) {
-  const c = W / 2, { ter, bio, ele } = w; ter.fill(MURO, HS * W);
+  const c = W / 2, { ter, bio, ele } = w; ter.fill(MURO, HS * W, 608 * W);
   for (let y = 0; y < HS; y++) for (let x = 0; x < W; x++) {
     const d = hyp(x - c, y - c), i = idx(x, y); let e = fbm(x / 62, y / 62, s, 5);
     e += .2 * (1 - suave(d / 62)) + .025; e -= suave((d - 196) / 52) * .62;
@@ -94,7 +95,7 @@ const TABLA = {
   3: [['ancestral', .15, 1], ['cardoS', .012], ['naboS', .01], ['setaAzulS', .008], ['roca', .004], ['rama', .012]], 4: [['pinoNieve', .1, 1], ['rocaN', .03], ['plata', .0065], ['obsidiana', .008], ['cebollaS', .005], ['huevoS', .003]], 5: [['abedulO', .04, 1], ['rocaG', .006], ['roca', .006], ['moraS', .014], ['cebadaS', .01], ['linoS', .007], ['rama', .006]]
 };
 function objetoNatural(w, x, y) {
-  const k = idx(x, y); if (w.res[k] || y >= HS) return null; const t = w.ter[k], b = w.bio[k], s = w.s; if (t === AGUA || t === BAJA || t === CAMINO || t === TIERRA || t === LABRADA) return null;
+  const k = idx(x, y); if (w.res[k] || (y >= HS && y < RY)) return null; const t = w.ter[k], b = w.bio[k], s = w.s; if (t === AGUA || t === BAJA || t === CAMINO || t === TIERRA || t === LABRADA || t === VACIO || t === LAVA || t === LAGO || t === GJOLL) return null;
   const cx = x >> 1, cy = y >> 1, r = hash(x, y, s + 11);
   if (hashI(cx, cy, s + 7) % 4 === (x & 1) + (y & 1) * 2) {
     if (t === CIENAGA) return r < .05 ? ['ancestral', 0] : null;
@@ -107,7 +108,7 @@ function objetoNatural(w, x, y) {
 function objetoEn(w, x, y) {
   const k = idx(x, y), c = w.camb.get(k); let d;
   if (c) { if (c[1] && G.t > c[1]) w.camb.delete(k); else return c[0] ? { t: c[0], v: 0 } : null; }
-  const f = w.fijo.get(k); if (f) return f; if ((d = objetoNatural(w, x, y))) return { t: d[0], v: d[1] }; return null;
+  const f = w.fijo.get(k); if (f) return f.v2 && w.est && w.est.b.has(k) ? null : f; if ((d = objetoNatural(w, x, y))) return { t: d[0], v: d[1] }; return null;
 }
 function hazObj(w, x, y) { const d = objetoEn(w, x, y); if (!d) return null; const D = OB[d.t], k = idx(x, y), fijo = w.fijo.has(k); return { k, t: d.t, D, v: d.v || 0, x: x + .5 + (fijo ? 0 : (hash(x, y, 71) - .5) * .5), y: y + .62 + (fijo ? 0 : (hash(x, y, 72) - .5) * .4), hp: D.hp, d, tiem: 0 }; }
 const claveCh = (x, y) => (y >> 4) * 64 + (x >> 4);
@@ -122,31 +123,33 @@ function limpiaChunks() { const w = G.w; if (w.chunks.size < 60) return; for (co
 
 // ---------- Suelo pintado píxel a píxel ----------
 const TXP = {
-  [AGUA]: ['#173a5a', '#1a4163', '#1e496d', '#235277'], [BAJA]: ['#2d7392', '#34809d', '#3c8da8', '#479ab3'], [ARENA]: ['#c4a970', '#d0b67c', '#dbc48b', '#e7d29d'], [PASTO]: ['#4a8439', '#55913f', '#629f46', '#76b050'], [BOSQUE]: ['#2c5134', '#355e39', '#406c40', '#4f7b48'], [BARRO]: ['#383828', '#444331', '#514e39', '#5f5b43'], [NIEVE]: ['#bccddf', '#d0deea', '#e2ecf4', '#f4f9fc'], [LLANO]: ['#a58a3b', '#b59a45', '#c6ac52', '#d6be64'], [ROCA]: ['#666b73', '#767b83', '#868b92', '#989da2'], [CAMINO]: ['#7d6246', '#8d7152', '#9b8060', '#ab906f'], [LABRADA]: ['#4e3524', '#5c402b', '#6b4c34', '#7a593e'], [LOSA]: ['#33363f', '#3d414b', '#484c56', '#555a64'], [MURO]: ['#0b0a10', '#0e0d14', '#121119', '#16151e'], [CIENAGA]: ['#27352a', '#2e3f31', '#374a39', '#425a44'], [TIERRA]: ['#5b4c3e', '#69594a', '#776656', '#867464']
+  [AGUA]: ['#173a5a', '#1a4163', '#1e496d', '#235277'], [BAJA]: ['#2d7392', '#34809d', '#3c8da8', '#479ab3'], [ARENA]: ['#c4a970', '#d0b67c', '#dbc48b', '#e7d29d'], [PASTO]: ['#4a8439', '#55913f', '#629f46', '#76b050'], [BOSQUE]: ['#2c5134', '#355e39', '#406c40', '#4f7b48'], [BARRO]: ['#383828', '#444331', '#514e39', '#5f5b43'], [NIEVE]: ['#bccddf', '#d0deea', '#e2ecf4', '#f4f9fc'], [LLANO]: ['#a58a3b', '#b59a45', '#c6ac52', '#d6be64'], [ROCA]: ['#666b73', '#767b83', '#868b92', '#989da2'], [CAMINO]: ['#7d6246', '#8d7152', '#9b8060', '#ab906f'], [LABRADA]: ['#4e3524', '#5c402b', '#6b4c34', '#7a593e'], [LOSA]: ['#33363f', '#3d414b', '#484c56', '#555a64'], [MURO]: ['#0b0a10', '#0e0d14', '#121119', '#16151e'], [CIENAGA]: ['#27352a', '#2e3f31', '#374a39', '#425a44'], [TIERRA]: ['#5b4c3e', '#69594a', '#776656', '#867464'], [VACIO]: ['#07060f', '#090813', '#0c0a19', '#110e22'], [LUZT]: ['#568f6e', '#67a67c', '#7dbd8c', '#a9dba8'], [GRUTA]: ['#3a3038', '#473b42', '#55474c', '#655458'], [HIELOS]: ['#7fb4d2', '#95c6df', '#acd6ea', '#cdeaf6'], [CENIZA]: ['#39393c', '#444547', '#505252', '#5e615e'], [BASAL]: ['#2a2022', '#35282a', '#413132', '#4f3b3a'], [LAVA]: ['#c2330e', '#e0521a', '#f5822a', '#ffc04a'], [LAGO]: ['#4f6fb8', '#6188cc', '#78a3dc', '#9cc4ec'], [GJOLL]: ['#132420', '#193029', '#204036', '#2c5546']
 };
 const TEX = []; let ALAB = null;
 function prepTexturas() {
   const per = (x, y, p, s) => { const xi = Math.floor(x), yi = Math.floor(y), fx = suave(x - xi), fy = suave(y - yi), h = (a, b) => hash(((a % p) + p) % p, ((b % p) + p) % p, s); return lerp(lerp(h(xi, yi), h(xi + 1, yi), fx), lerp(h(xi, yi + 1), h(xi + 1, yi + 1), fx), fy); };
   for (const t in TXP) {
     const P = TXP[t].map(col), b = new Uint8Array(4096), s = +t * 13 + 3; for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { let v = per(x / 8, y / (t < 2 ? 4 : 8), 8, s) * (t < 2 ? .5 : .24) + per(x / 3.2, y / 3.2, 20, s + 1) * .42 + hash(x, y, s) * .3; if (+t === LABRADA) v = (y % 5) / 5 * .7 + v * .3; b[y * 64 + x] = v < .3 ? 0 : v < .56 ? 1 : v < .76 ? 2 : 3; }
-    const vegetal = +t === PASTO || +t === BOSQUE || +t === LLANO; if (vegetal) for (let i = 0; i < 46; i++) { const x = hashI(i, 1, s) & 63, y = hashI(i, 2, s) & 63; b[y * 64 + x] = 3; b[((y + 1) & 63) * 64 + x] = 3; b[((y + 1) & 63) * 64 + ((x + 1) & 63)] = 0; }
-    if (+t === ROCA || +t === TIERRA || +t === CAMINO) for (let i = 0; i < 30; i++) { const x = hashI(i, 1, s) & 63, y = hashI(i, 2, s) & 63; b[y * 64 + x] = 3; b[y * 64 + ((x + 1) & 63)] = 3; b[((y + 1) & 63) * 64 + x] = 0; b[((y + 1) & 63) * 64 + ((x + 1) & 63)] = 0; }
+    const vegetal = +t === PASTO || +t === BOSQUE || +t === LLANO || +t === LUZT; if (+t === VACIO) for (let i = 0; i < 20; i++) b[(hashI(i, 1, s) & 63) * 64 + (hashI(i, 2, s) & 63)] = 3; if (vegetal) for (let i = 0; i < 46; i++) { const x = hashI(i, 1, s) & 63, y = hashI(i, 2, s) & 63; b[y * 64 + x] = 3; b[((y + 1) & 63) * 64 + x] = 3; b[((y + 1) & 63) * 64 + ((x + 1) & 63)] = 0; }
+    if (+t === ROCA || +t === TIERRA || +t === CAMINO || +t === GRUTA || +t === CENIZA || +t === BASAL) for (let i = 0; i < 30; i++) { const x = hashI(i, 1, s) & 63, y = hashI(i, 2, s) & 63; b[y * 64 + x] = 3; b[y * 64 + ((x + 1) & 63)] = 3; b[((y + 1) & 63) * 64 + x] = 0; b[((y + 1) & 63) * 64 + ((x + 1) & 63)] = 0; }
     TEX[t] = [-.2, -.09, 0, .09].map(d => { const u = new Uint32Array(4096), q = P.map(c => d < 0 ? mezcla(c, col('#15203a'), -d) : mezcla(c, col('#fff3c4'), d)); for (let i = 0; i < 4096; i++) u[i] = q[b[i]]; return u; });
   }
   ALAB = new Int8Array(128 * 128 * 2); for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) { const i = (y * 128 + x) * 2; ALAB[i] = Math.round((per(x / 8, y / 8, 16, 1) - .5) * 15 + (per(x / 3.2, y / 3.2, 40, 3) - .5) * 5); ALAB[i + 1] = Math.round((per(x / 8, y / 8, 16, 2) - .5) * 15 + (per(x / 3.2, y / 3.2, 40, 4) - .5) * 5); }
 }
-const esAgua = t => t === AGUA || t === BAJA || t === CIENAGA;
-const _tb = new Uint8Array(268 * 268);
+const esAgua = t => LIQ[t] === 1;
+const _M = 14, _S = 256 + _M * 2, _tb = new Uint8Array(_S * _S);
 function pintaChunk(c) {
   const w = G.w, img = lienzo(256, 256), x2 = img.getContext('2d'), id = x2.createImageData(256, 256), d = new Uint32Array(id.data.buffer), X0 = c.cx * 256, Y0 = c.cy * 256, { ter, ele } = w; let hayAgua = false;
-  if (c.cy * 16 >= HS) { pintaCripta(c, d, X0, Y0); x2.putImageData(id, 0, 0); c.img = img; return; }
-  for (let y = -6; y < 262; y++) for (let x = -6; x < 262; x++) { const X = X0 + x, Y = Y0 + y, a = ((Y & 127) * 128 + (X & 127)) * 2, tx = (X + ALAB[a]) >> 4, ty = (Y + ALAB[a + 1]) >> 4, t = tx < 0 || ty < 0 || tx >= W || ty >= HS ? AGUA : ter[ty * W + tx]; _tb[(y + 6) * 268 + x + 6] = t; if (t < 2 || t === CIENAGA) hayAgua = true; }
-  const E = (x, y) => ele[idx(clamp(x, 0, W - 1), clamp(y, 0, HS - 1))], pend = new Float32Array(18 * 18); for (let j = 0; j < 18; j++) for (let i = 0; i < 18; i++) { const x = c.cx * 16 + i, y = c.cy * 16 + j; pend[j * 18 + i] = (E(x + 1, y + 1) - E(x - 1, y - 1)) * .16 + (ruido(x / 5.3, y / 5.3, 77) - .5) * 1.1; }
+  if (c.cy * 16 >= HS && c.cy * 16 < RY) { pintaCripta(c, d, X0, Y0); x2.putImageData(id, 0, 0); c.img = img; return; }
+  const rei = c.cy * 16 >= RY, tope = rei ? H : HS, fuera = rei ? VACIO : AGUA; for (let y = -_M; y < 256 + _M; y++) for (let x = -_M; x < 256 + _M; x++) { const X = X0 + x, Y = Y0 + y, a = ((Y & 127) * 128 + (X & 127)) * 2, tx = (X + ALAB[a]) >> 4, ty = (Y + ALAB[a + 1]) >> 4, t = tx < 0 || ty < 0 || tx >= W || ty >= tope ? fuera : ter[ty * W + tx]; _tb[(y + _M) * _S + x + _M] = t; if (LIQ[t]) hayAgua = true; }
+  const E = (x, y) => ele[idx(clamp(x, 0, W - 1), clamp(y, 0, tope - 1))], pend = new Float32Array(18 * 18); for (let j = 0; j < 18; j++) for (let i = 0; i < 18; i++) { const x = c.cx * 16 + i, y = c.cy * 16 + j; pend[j * 18 + i] = (E(x + 1, y + 1) - E(x - 1, y - 1)) * .16 + (ruido(x / 5.3, y / 5.3, 77) - .5) * 1.1; }
   const fa = hayAgua ? new Uint32Array(65536) : null, fb = hayAgua ? new Uint32Array(65536) : null, esp = 0xffe8f0d8 | 0;
   for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-    const q = (y + 6) * 268 + x + 6, t = _tb[q], ag = t < 2 || t === CIENAGA; const fx = x / 16, fy = y / 16, i = fx | 0, j = fy | 0, u = fx - i, v = fy - j; let k = 2;
-    if (!ag) { const p = j * 18 + i, z = (pend[p] * (1 - u) + pend[p + 1] * u) * (1 - v) + (pend[p + 18] * (1 - u) + pend[p + 19] * u) * v + (bayer(x, y) - .5) * .9; k = z > 1.1 ? 0 : z > .45 ? 1 : z < -.75 ? 3 : 2; if (esAgua(_tb[q + 268]) || esAgua(_tb[q + 536])) k = 0; }
-    else { const tierra = o => { const z = _tb[q + o]; return !(z < 2 || z === CIENAGA); }; if (tierra(-268) || tierra(-536) || tierra(-804)) k = 0; else if (t !== CIENAGA) { if (tierra(2) || tierra(-2) || tierra(536)) fa[y * 256 + x] = esp; else if (tierra(5) || tierra(-5) || tierra(1340) || tierra(-1340)) fb[y * 256 + x] = esp; } }
+    const q = (y + _M) * _S + x + _M, t = _tb[q], ag = LIQ[t]; const fx = x / 16, fy = y / 16, i = fx | 0, j = fy | 0, u = fx - i, v = fy - j; let k = 2;
+    if (t === VACIO) { // borde de la isla: se ve la roca colgando sobre el vacío
+      let h = 0; for (let n = 1; n <= 13; n++) if (_tb[q - _S * n] !== VACIO) { h = n; break; } const gr = hash((X0 + x) >> 2, 3, 8) * 5; if (h && h < 9 + gr) { const P = CANTIL[rei ? zonaReino(c.cx * 16 + (x >> 4), c.cy * 16 + (y >> 4)) : 6] || CANTIL[6]; d[y * 256 + x] = P[h < 2 ? 3 : h > 6 + gr * .7 ? 0 : hash((X0 + x) >> 1, (Y0 + y) >> 2, 6) > .5 ? 2 : 1]; } else d[y * 256 + x] = TEX[VACIO][2][((Y0 + y) & 63) * 64 + ((X0 + x) & 63)]; continue; }
+    if (!ag) { const p = j * 18 + i, z = (pend[p] * (1 - u) + pend[p + 1] * u) * (1 - v) + (pend[p + 18] * (1 - u) + pend[p + 19] * u) * v + (bayer(x, y) - .5) * .9; k = z > 1.1 ? 0 : z > .45 ? 1 : z < -.75 ? 3 : 2; if (LIQ[_tb[q + _S]] || LIQ[_tb[q + _S * 2]] || _tb[q + _S] === VACIO) k = 0; else if (_tb[q - 1] === VACIO || _tb[q + 1] === VACIO || _tb[q - _S] === VACIO) k = 3; }
+    else { const tierra = o => { return !LIQ[_tb[q + o]]; }, es2 = t === LAVA ? 0xff8ae8ff | 0 : t === GJOLL ? 0xff8ac89a | 0 : esp; if (tierra(-_S) || tierra(-_S * 2) || tierra(-_S * 3)) k = t === LAVA ? 1 : 0; else if (t !== CIENAGA) { if (tierra(2) || tierra(-2) || tierra(_S * 2)) fa[y * 256 + x] = es2; else if (tierra(5) || tierra(-5) || tierra(_S * 5) || tierra(-_S * 5)) fb[y * 256 + x] = es2; } }
     d[y * 256 + x] = TEX[t][k][((Y0 + y) & 63) * 64 + ((X0 + x) & 63)];
   }
   x2.putImageData(id, 0, 0); c.img = img; c.esp = null;
@@ -161,7 +164,8 @@ function pintaCripta(c, d, X0, Y0) {
     d[y * 256 + x] = v;
   }
 }
-const COLMAPA = { [AGUA]: '#1a3d5c', [BAJA]: '#3a87a6', [ARENA]: '#dcc58c', [PASTO]: '#6aa64b', [BOSQUE]: '#356040', [BARRO]: '#5c573f', [NIEVE]: '#edf3f8', [LLANO]: '#cdb256', [ROCA]: '#858a91', [CAMINO]: '#a08664', [LABRADA]: '#6b4c34', [CIENAGA]: '#38503f', [TIERRA]: '#7d6b5a' };
+const CANTIL = {}; for (const [k, p] of [[6, ['#2a2b4a', '#3d3f68', '#565a8a', '#8f98c4']], [7, ['#1d1519', '#2c2126', '#3f3036', '#6b5157']], [8, ['#27465e', '#3a6480', '#5588a5', '#a5d0e4']], [9, ['#141a18', '#222a27', '#333d38', '#5c6b62']], [10, ['#1a0d0e', '#331615', '#5c211a', '#a8401e']]]) CANTIL[k] = p.map(col);
+const COLMAPA = { [AGUA]: '#1a3d5c', [BAJA]: '#3a87a6', [ARENA]: '#dcc58c', [PASTO]: '#6aa64b', [BOSQUE]: '#356040', [BARRO]: '#5c573f', [NIEVE]: '#edf3f8', [LLANO]: '#cdb256', [ROCA]: '#858a91', [CAMINO]: '#a08664', [LABRADA]: '#6b4c34', [CIENAGA]: '#38503f', [TIERRA]: '#7d6b5a', [VACIO]: '#0b0a16', [LUZT]: '#7dbb9f', [GRUTA]: '#6a585e', [HIELOS]: '#a5d4ea', [CENIZA]: '#6a6d6a', [BASAL]: '#54403f', [LAVA]: '#f0702a', [LAGO]: '#86b0e4', [GJOLL]: '#2c5546' };
 function pintaMapa(w) {
   const l = lienzo(W, HS), x2 = l.getContext('2d'), id = x2.createImageData(W, HS), d = new Uint32Array(id.data.buffer), C = {}; for (const k in COLMAPA) C[k] = col(COLMAPA[k]);
   for (let y = 0; y < HS; y++) for (let x = 0; x < W; x++) { const i = idx(x, y); let c = C[w.ter[i]] || C[AGUA]; const p = x && y ? w.ele[i] - w.ele[i - W - 1] : 0; if (!esAgua(w.ter[i])) { c = mezcla(c, col(p > 0 ? '#fff8dc' : '#10182a'), Math.min(.28, Math.abs(p) * .05)); if (w.bio[i] === 2 && (x + y * 3) % 5 === 0) c = mezcla(c, col('#12291f'), .5); } d[i] = c; }

@@ -1,5 +1,5 @@
 // ---------- Escena de llegada al mundo ----------
-const GUION = [[.7, 3.1, 'Nadie recuerda quién trajo la niebla.'], [3.5, 6, 'Cinco bestias la mantienen viva.'], [7.9, 10.2, 'Y tú acabas de despertar.']];
+const GUION = [[.7, 3.1, 'Nadie recuerda quién trajo la niebla.'], [3.5, 6, 'Diez guardianes la mantienen viva.'], [7.9, 10.2, 'Y tú acabas de despertar.']];
 function iniciaIntro() { const c = W / 2; G.modo = 'intro'; G.intro = { t: 0, luces: 0, z: 1, n: 7, cae: 0, cu: [] }; G.j.dir = 0; G.j.ang = Math.PI / 2; G.camF = [c - 34, c + 22]; document.body.classList.add('cine'); $('hud').hidden = true; $('cine').hidden = false; $('cine').children[2].textContent = ''; Son.oir('dormir'); }
 function pasoIntro(dt) {
   const I = G.intro, c = W / 2, j = G.j, a = I.t; I.t += dt; G.t += dt; const t = I.t, en = x => a < x && t >= x; const q = suave(t / 4.6); G.camF[0] = lerp(c - 34, c + .5, q); G.camF[1] = lerp(c + 22, c - .2, q); G.horaI = lerp(.2, .305, suave((t - 2) / 7));
@@ -9,7 +9,7 @@ function pasoIntro(dt) {
   if (t > 6.2 && t < 8 && Math.random() < .7) G.part.push({ x: j.x + azar(-.7, .7), y: j.y + .2, z: 0, vx: 0, vy: 0, vz: azar(2, 5), g: 0, t: 1, c: elige(['#8affe0', '#fff']), s: 1, l: 1 }); for (const k of I.cu) { k.x += k.vx * dt; k.y += k.vy * dt; k.f += dt * 11; }
   const p = $('cine').children[2], g = GUION.find(s => t >= s[0] && t < s[1]), v = g ? g[2] : ''; if (v && p.textContent !== v) p.textContent = v; p.classList.toggle('v', !!v); G.temb = Math.max(0, G.temb - dt * 1.4); G.rayo = Math.max(0, (G.rayo || 0) - dt); pasoParticulas(dt); if (t > 10.3) finIntro();
 }
-function finIntro() { if (!G.intro) return; G.intro = null; G.camF = null; G.horaI = null; G.rayo = 0; G.modo = 'juego'; G.j.sucio = 1; document.body.classList.remove('cine'); $('cine').hidden = true; cv.style.transform = ''; const h = $('hud'); h.hidden = false; h.classList.add('llega'); setTimeout(() => h.classList.remove('llega'), 900); UI.titular('Brumafjord', G.j.nombre + ', vence a los cinco y abre la niebla.'); Son.oir('logro'); }
+function finIntro() { if (!G.intro) return; G.intro = null; G.camF = null; G.horaI = null; G.rayo = 0; G.modo = 'juego'; G.j.sucio = 1; document.body.classList.remove('cine'); $('cine').hidden = true; cv.style.transform = ''; const h = $('hud'); h.hidden = false; h.classList.add('llega'); setTimeout(() => h.classList.remove('llega'), 900); UI.titular('Brumafjord', G.j.nombre + ', abre la niebla y evita el Ragnarök.'); Son.oir('logro'); }
 // velo que se abre: sirve para la escena y, más corto, al continuar una partida
 function dibVelo(dt) {
   let a = 0, z = 1; if (G.intro) { a = clamp(1.15 - G.intro.t / 4.4, 0, 1); z = 1 + .22 * (1 - suave(G.intro.t / 5)) + (G.intro.t > 6.2 ? .1 * (1 - suave((G.intro.t - 8.2) / 2)) * suave((G.intro.t - 6.2) / .5) : 0); } else if (G.desp > 0) { G.desp -= dt; const q = clamp(G.desp / 1.7, 0, 1); a = q; z = 1 + .28 * q * q; if (G.desp <= 0) z = 1; } else return;
