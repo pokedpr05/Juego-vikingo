@@ -236,7 +236,7 @@ function dibObra(X0, Y0, capa) {
 // Cada criatura se dibuja por código la primera vez que aparece; hacerlo de a poco evita el tirón al verla.
 const TIBIO = { q: [], ya: new Set(), z: '', t: 0 };
 function calienta(dt, libre) {
-  const K = TIBIO, j = G.j, w = G.w; if (!w || G.modo !== 'juego') return; if (K.hd !== HD) { K.hd = HD; K.ya.clear(); K.q.length = 0; K.z = ''; }
+  const K = TIBIO, j = G.j, w = G.w; if (!w || G.modo !== 'juego') return; if (vivas3()) { calienta3(dt, libre); return; } if (K.hd !== HD) { K.hd = HD; K.ya.clear(); K.q.length = 0; K.z = ''; }
   if ((K.t -= dt) <= 0) { K.t = 1; const b = enCripta() ? 'c' + biomaEn(j.x, j.y) : biomaEn(j.x, j.y), pide = t => { const D = CR[t], s = D.spr || t; if (K.ya.has(s)) return; K.ya.add(s); if (LOOK[s]) for (let f = 0; f < 9; f++) for (const d of [2, 0, 1]) K.q.push([s, d, f, 0]); else for (let f = 0; f < 8; f++) K.q.push([s, 2, f, 0]); if (ARTE[s]) for (let p = 1; p < 5; p++) K.q.push([s, 2, 0, p]); }; if (b !== K.z) { K.z = b; if (enCripta()) ['esqueleto', 'draugr', 'draugrA', 'babosa', 'anima'].forEach(pide); else if (APAR[b]) for (const q of [...(APAR[b].d || []), ...(APAR[b].n || [])]) pide(q[0]); } for (const p of w.pois) if ((p.t === 'altar' || p.t === 'guarida') && hyp(p.x - j.x, p.y - j.y) < 34) pide((p.t === 'altar' ? 'jefe' : 'mini') + p.b); }
   if ((K.lim = (K.lim || 0) + dt) > 15) { K.lim = 0; for (const t of sueltaCri(150)) K.ya.delete(t); } if (Taller.ok) { while (K.q.length) preparaCri(...K.q.shift()); return; } if (!libre || !K.q.length) return; const t0 = performance.now(); do { const q = K.q.shift(); sprCriatura(q[0], q[1], q[2], q[3]); } while (K.q.length && performance.now() - t0 < 2);
 }

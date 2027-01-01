@@ -39,7 +39,7 @@ let ult = 0, cruda = 0;
 function bucle(t) {
   requestAnimationFrame(bucle); const ms = t - ult; Flu.cruda(t - cruda); cruda = t; if (!Flu.toca(ms)) return; const t0 = performance.now(); midePulso(ms); let dt = Math.min(.05, (t - ult) / 1000 || 0); ult = t; G.rit = Math.min(1.5, dt * 60); if (document.hidden || !G.w) return; Pad.tic(dt); Red.recibe(); if (G.lenta > 0) { G.lenta -= dt; if (!Red.on) dt *= .3; } const pausa = UI.panel && !Red.on && !['muerte'].includes(UI.panel);
   if (G.modo === 'titulo') { const j = G.j; G.t += dt * .5; j.quieto = 9; for (const e of G.ents) pasoCriatura(e, dt); for (let i = G.part.length - 1; i >= 0; i--) { const p = G.part[i]; p.t -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.t <= 0) G.part.splice(i, 1); } if (hora() > .82 || hora() < .5) G.t = DIA * .43; } else if (G.modo === 'intro') pasoIntro(dt); else if (!pausa) paso(dt);
-  if (UI.panel !== 'mapa') dibujar(dt); if (G.modo !== 'titulo') UI.hud(dt); Son.tic(); Red.envia(); calienta(dt, dt < .024); Flu.mide(ms, performance.now() - t0);
+  if (UI.panel !== 'mapa') dibujar(dt); if (G.modo !== 'titulo') UI.hud(dt); Son.tic(); Red.envia(); calienta(dt, dt < .024); horneaPoco(dt); Flu.mide(ms, performance.now() - t0);
 }
 async function arrancar(dat) {
   cv = $('lienzo'); try { await Promise.race([Promise.all([document.fonts.load('800 40px "Bitter Bruma"'), document.fonts.load('600 14px "Fira Bruma"')]), new Promise(r => setTimeout(r, 1500))]); } catch (e) { } HD = 0; ponCal(); addEventListener('resize', () => { medidas(); if (UI.dMapa && UI.panel === 'mapa') UI.dMapa(); }); document.body.classList.toggle('zur', Ajustes.zurdo); UI.armarHud(); Flu.reinicia(); entradas(); titulo(); $('carga').hidden = true;

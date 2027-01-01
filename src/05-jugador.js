@@ -44,11 +44,13 @@ function vestir(s) {
   sincroRopa(); calcula(); Son.oir('toque');
 }
 function equipa(s) {
-  const j = G.j, I = IT[s.id], r = RANURA[I.t]; if (!r) return; if (esRopa(s)) return vestir(s); if (equipado(s)) { desequipa(s); j.sucio = 1; return; }
+  const j = G.j, I = IT[s.id], r = RANURA[I.t]; if (!r) return; if (esRopa(s)) { gesto('vestir', .7); return vestir(s); } if (equipado(s)) { desequipa(s); j.sucio = 1; return; }
   if (I.dur && s.d <= 0) { UI.aviso(I.n + ' está roto. Repáralo en su estación.'); Son.oir('error'); return; }
-  if (I.dos) j.eq.escudo = null; if (r === 'escudo' && j.eq.arma && IT[j.eq.arma.id].dos) j.eq.arma = null; j.eq[r] = s; j.aspecto = null; j.tensa = 0; j.pesca = null; j.sucio = 1; Son.oir('toque'); if (r === 'arma') UI.modoObra();
+  if (I.dos) j.eq.escudo = null; if (r === 'escudo' && j.eq.arma && IT[j.eq.arma.id].dos) j.eq.arma = null; j.eq[r] = s; j.aspecto = null; j.tensa = 0; j.pesca = null; j.sucio = 1; Son.oir('toque'); if (r !== 'flecha') gesto('sacar', .34); if (r === 'arma') UI.modoObra();
 }
 function gasta(s, n = 1) { if (!s || s.d === undefined || (G.j.poder === 'oro' && G.j.poderT > 0)) return; s.d -= n; G.j.sucio = 1; if (s.d <= 0) { s.d = 0; UI.aviso(IT[s.id].n + ' se rompió'); Son.oir('romper'); desequipa(s); } }
+// una acción con su animación (no corta un golpe ni otra acción recién empezada)
+function gesto(k, d, ic) { const j = G.j; if (!j || G.demo || j.barco || j.nada || j.durm || j.fra || j.vida <= 0 || j.gesto && j.gesto.k !== k && j.gesto.t < j.gesto.d * .5) return; j.gesto = { k, t: 0, d, ic }; }
 function usarItem(s) {
   const j = G.j, I = IT[s.id]; if (!s) return;
   if (I.t === 'comida') return comer(s); if (I.t === 'pocion') return beber(s); if (RANURA[I.t]) return equipa(s);
@@ -152,7 +154,7 @@ function disparar() {
   const a = j.ang, F = IT[fl.id], dm = danoArma(.3 + .7 * k); for (const t in F.dm) dm[t] = (dm[t] || 0) + F.dm[t] * (.4 + .6 * k); const v = 9 + 9 * k, dis = (1 - k) * .12; for (let i = 0; i < (I.multi || 1); i++) { const aa = a + azar(-dis, dis) + (I.multi ? (i - 1) * .14 : 0); lanzaJ({ x: j.x + Math.cos(a) * .4, y: j.y - .55 + Math.sin(a) * .3, vx: Math.cos(aa) * v, vy: Math.sin(aa) * v, dm: Object.assign({}, dm), de: 'j', t: .85, sk: 'arco', fl: fl.id, rot: aa, k: .8, gratis: i !== 0 }); } quitar(fl.id, 1); gasta(j.eq.arma); Son.oir('arco'); j.quieto = 0;
 }
 function rodar() { const j = G.j; if ((j.atk && j.atk.t < j.atk.d * .62) || j.fra || (j.rueda && j.rueda.t > .2) || j.atur > 0) { j.bufR = .35; if (!j.rueda) return; } if (j.rueda || j.barco || j.atur > 0 || j.nada) return; const c = 14 * (reliq('aguila') ? .67 : 1) * (j.poder === 'alas' && j.poderT > 0 ? 0 : 1) * (j.poder === 'embestida' && j.poderT > 0 ? .4 : 1) * (1 - hab('rodar') * .005); if (j.ag < c * .6) { UI.pulsoAg(); return; } gastaAg(c); const a = Ent.mx || Ent.my ? Math.atan2(Ent.my, Ent.mx) : j.ang; j.rueda = { t: 0, a }; j.atk = null; j.tensa = 0; j.quieto = 0; Son.oir('rodar'); subir('rodar', .4); chispa(j.x, j.y, 5, '#b8a88c', { z: 0, v: 1.5 }); }
-function usarPoder() { const j = G.j; if (!j.poder) return; if (j.poderC > 0) { UI.aviso('El poder vuelve en ' + UI.reloj(j.poderC)); return; } j.poderT = 180; j.poderC = 720; Son.oir('cuerno'); chispa(j.x, j.y - .5, 40, ['#8affe0', '#fff3c4', '#ffcf4a'], { v: 4, l: 1, t: 1.2 }); UI.titular(PODER[j.poder].n, PODER[j.poder].d); }
+function usarPoder() { const j = G.j; if (!j.poder) return; if (j.poderC > 0) { UI.aviso('El poder vuelve en ' + UI.reloj(j.poderC)); return; } j.poderT = 180; j.poderC = 720; gesto('poder', 1.1); Son.oir('cuerno'); chispa(j.x, j.y - .5, 40, ['#8affe0', '#fff3c4', '#ffcf4a'], { v: 4, l: 1, t: 1.2 }); UI.titular(PODER[j.poder].n, PODER[j.poder].d); }
 function pescar() {
   const j = G.j; if (j.pesca) { const p = j.pesca; j.pesca = null; if (p.pica > 0) { const n = Math.random() < .15 + hab('pesca') * .004 ? 2 : 1; dar('pescado', n); subir('pesca', 5); Son.oir('agua'); chispa(p.x, p.y, 12, PAL.agua.slice(2), { v: 3 }); gasta(j.eq.arma, 2); if (Math.random() < .08) dar('ambar', 1); } else UI.pista('Recogiste el sedal'); return; }
   for (const d of [3.4, 2.6, 1.8]) { const a = apunta(0), x = j.x + Math.cos(a) * d, y = j.y + Math.sin(a) * d, t = terEn(x, y); if (t === AGUA || t === BAJA) { if (j.ag < 10) { UI.pulsoAg(); return; } gastaAg(8); j.ang = a; j.pesca = { x, y, t: azar(3, 9) * (1 - hab('pesca') * .004), pica: 0 }; Son.oir('agua'); return; } } UI.pista('Mira hacia el agua para lanzar el sedal');

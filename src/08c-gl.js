@@ -96,7 +96,7 @@ function inicia3() {
 }
 const texN = (fil, rep) => { const g = V3.gl, t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, fil); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, fil === g.NEAREST ? g.NEAREST : g.LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, rep); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, rep); return t; };
 function recursos3() {
-  const g = V3.gl; V3.gen++; V3.ani = g.getExtension('EXT_texture_filter_anisotropic'); V3.pr = {}; for (const n in SH) { const u = V3.pr[n] = programa(n); g.useProgram(u.p); for (const k in UNI) if (u[k]) g.uniform1i(u[k], UNI[k]); }
+  const g = V3.gl; V3.gen++; V3.ani = g.getExtension('EXT_texture_filter_anisotropic'); V3.pr = {}; for (const n in SH) { let u; try { u = programa(n); } catch (e) { if (!n.startsWith('fig')) throw e; console.error(e); FIG.mal = 1; continue; } V3.pr[n] = u; g.useProgram(u.p); for (const k in UNI) if (u[k]) g.uniform1i(u[k], UNI[k]); }
   g.pixelStorei(g.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); V3.va = g.createVertexArray();
   // rejilla de un trozo: 17x17 esquinas
   const gr = new Float32Array(289 * 2), ix = new Uint16Array(256 * 6); for (let j = 0; j < 17; j++) for (let i = 0; i < 17; i++) { gr[(j * 17 + i) * 2] = i; gr[(j * 17 + i) * 2 + 1] = j; } for (let j = 0, k = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const a = j * 17 + i; ix.set((i + j) & 1 ? [a, a + 17, a + 1, a + 1, a + 17, a + 18] : [a, a + 17, a + 18, a, a + 18, a + 1], k); k += 6; }
