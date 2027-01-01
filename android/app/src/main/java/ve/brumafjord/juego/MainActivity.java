@@ -9,6 +9,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
+import android.view.Display;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -84,6 +85,7 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+        pideHz(0);
         InputManager im = (InputManager) getSystemService(Context.INPUT_SERVICE);
         if (im != null) im.registerInputDeviceListener(mando, null);
         web.loadUrl("https://" + SITIO + "/index.html");
@@ -92,6 +94,33 @@ public class MainActivity extends Activity {
 
     private static WebResourceResponse vacio() {
         return new WebResourceResponse("text/plain", "UTF-8", new ByteArrayInputStream(new byte[0]));
+    }
+
+    /** Pide la pantalla a su máxima velocidad (120 Hz en los Galaxy) o a 60 para ahorrar batería. */
+    private void pideHz(int hz) {
+        try {
+            Display d = Build.VERSION.SDK_INT >= 30 ? getDisplay() : getWindowManager().getDefaultDisplay();
+            WindowManager.LayoutParams p = getWindow().getAttributes();
+            if (d != null) {
+                Display.Mode ahora = d.getMode();
+                Display.Mode elegido = null;
+                for (Display.Mode m : d.getSupportedModes()) {
+                    if (m.getPhysicalWidth() != ahora.getPhysicalWidth() || m.getPhysicalHeight() != ahora.getPhysicalHeight()) continue;
+                    if (hz > 0 && m.getRefreshRate() > hz + 1) continue;
+                    if (elegido == null || m.getRefreshRate() > elegido.getRefreshRate()) elegido = m;
+                }
+                if (elegido != null) {
+                    p.preferredDisplayModeId = elegido.getModeId();
+                    p.preferredRefreshRate = elegido.getRefreshRate();
+                }
+            }
+            getWindow().setAttributes(p);
+            if (Build.VERSION.SDK_INT >= 35) {
+                web.setRequestedFrameRate(hz > 0 ? hz : View.REQUESTED_FRAME_RATE_CATEGORY_HIGH);
+            }
+        } catch (RuntimeException e) {
+            // sin esto el juego sigue, solo que a la velocidad que decida el teléfono
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -320,6 +349,12 @@ public class MainActivity extends Activity {
         @SuppressWarnings("deprecation")
         public void vibrar(int ms) {
             vibra((Vibrator) getSystemService(Context.VIBRATOR_SERVICE), ms);
+        }
+
+        /** 0: la pantalla a su máxima velocidad; 60: más despacio para ahorrar. */
+        @JavascriptInterface
+        public void hz(final int n) {
+            runOnUiThread(() -> pideHz(n));
         }
 
         /** Vibra el control; devuelve false si ese control no puede. */

@@ -1,12 +1,12 @@
 # Brumafjord
 
-Juego de supervivencia vikinga para teléfono, visto desde arriba y en pixel art. Funciona sin internet.
+Juego de supervivencia vikinga para teléfono, con el mundo en 3D y los personajes en pixel art. Funciona sin internet.
 
 Tiene diez biomas de la mitología nórdica: cinco en Midgard y cinco reinos a los que lleva la Raíz de Yggdrasil (Alfheim, Nidavellir, Niflheim, Helheim y Muspelheim). Cada uno tiene sus enemigos, un minijefe, un jefe y cinco misiones, y se abre al vencer al jefe anterior.
 
 El combate es exigente, al estilo de los juegos souls: esquivas, paradas, críticos, frascos que se rellenan al descansar y jefes con dos fases. Los números de dificultad están en `src/06c-dureza.js`.
 
-Todo el arte se dibuja por código, sin imágenes externas. En Ajustes se elige la calidad gráfica; en automático baja sola si el teléfono no alcanza fluidez.
+Todo el arte se dibuja por código, sin imágenes externas. El mundo 3D (relieve, árboles, casas, agua, luces y sombras) usa WebGL2 sin librerías: `src/08c-gl.js` es el motor, `src/08d-modelos.js` los modelos y `src/08e-escena.js` arma cada cuadro. En Ajustes se elige la vista (3D o clásica 2D), la calidad y la fluidez (hasta 120 Hz); en automático ajusta la resolución sola para no perder cuadros, y con Ver rendimiento se muestran los cuadros por segundo.
 
 ## Jugar con amigos por wifi
 

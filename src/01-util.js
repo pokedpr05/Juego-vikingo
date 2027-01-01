@@ -76,7 +76,7 @@ function vibrar(ms) {
   if (!Ajustes.vibra || (G.j && G.j.rem)) return; if (Pad.vibra(ms)) return;
   try { if (window.Nativo) window.Nativo.vibrar(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { }
 }
-const Ajustes = Object.assign({ musica: .5, efectos: .8, vibra: true, zoom: 0, zurdo: false, graf: 0, grafA: 3 }, (() => {
+const Ajustes = Object.assign({ musica: .5, efectos: .8, vibra: true, zoom: 0, zurdo: false, graf: 0, grafA: 3, g3A: 4 }, (() => {
   try { return JSON.parse(Disco.leer('ajustes') || '{}'); } catch (e) { return {}; }
 })());
 const guardarAjustes = () => Disco.poner('ajustes', JSON.stringify(Ajustes));

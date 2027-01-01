@@ -7,7 +7,7 @@ body{color:var(--hue);font:600 14px/1.35 var(--tx);user-select:none;-webkit-user
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
 :focus-visible{outline:2px solid var(--bru);outline-offset:2px}
-#marco{position:absolute;inset:0;overflow:hidden;contain:strict}#lienzo{position:absolute;left:0;top:0;image-rendering:pixelated;display:block}
+#marco{position:absolute;inset:0;overflow:hidden;contain:strict}#fps{position:absolute;left:50%;bottom:2px;transform:translateX(-50%);z-index:60;font:600 11px/1.3 "Fira Bruma",Roboto,sans-serif;color:#fff;background:#150f12b0;padding:1px 7px;border-radius:6px;pointer-events:none;white-space:nowrap}#lienzo3{position:absolute;left:0;top:0;display:block}#lienzo{position:absolute;left:0;top:0;image-rendering:pixelated;display:block}
 .pix{image-rendering:pixelated;display:block}
 #tactil,#hud,#capa{position:absolute;inset:0}
 #hud{pointer-events:none}#hud>*{position:absolute}#hud button{pointer-events:auto;touch-action:none}
