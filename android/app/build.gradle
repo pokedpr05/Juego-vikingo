@@ -1,0 +1,47 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 've.brumafjord.juego'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 've.brumafjord.juego'
+        minSdk 24
+        targetSdk 35
+        versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+        versionName '1.0.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+
+    // La clave de pruebas va en el repositorio para que cada APK nuevo se instale
+    // encima del anterior sin perder partidas. Para Play Store hay que usar otra, privada.
+    signingConfigs {
+        pruebas {
+            storeFile file('../clave-pruebas.jks')
+            storePassword 'brumafjord'
+            keyAlias 'brumafjord'
+            keyPassword 'brumafjord'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.pruebas
+        }
+        debug {
+            signingConfig signingConfigs.pruebas
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_11
+        targetCompatibility JavaVersion.VERSION_11
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+}
