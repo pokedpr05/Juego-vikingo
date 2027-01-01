@@ -40,10 +40,10 @@ precision highp float;layout(location=0)in vec3 aP;layout(location=1)in vec4 aN;
 void main(){vec3 p=aP*vec3(iA.w,iB.w,iA.w);vH=p.y;float co=cos(iB.x),si=sin(iB.x);vM=floor(aN.w*127.+.5);vO=p+vec3(iA.x*.37,0.,iA.z*.61);p=vec3(p.x*co+p.z*si,p.y,p.z*co-p.x*si);vN=vec3(aN.x*co+aN.z*si,aN.y,aN.z*co-aN.x*si);
 float q=max(p.y-.4,0.)*iB.y;p.x+=q*(sin(uT*1.4+iA.x*.7+iA.z*.3)*uVie*.05)+iB.z*max(p.y,.2);p.z+=q*cos(uT*1.1+iA.x*.5)*uVie*.02;vW=p+iA.xyz;vC=aC.rgb;gl_Position=uVP*vec4(vW,1.);}`,
   `#version 300 es
-precision highp float;in vec3 vW,vO,vN;flat in float vM;in vec3 vC;in float vH;out vec4 o;uniform vec3 uOj;uniform vec4 uVe[4];uniform vec4 uTi;uniform float uDis;${GLSL_LUZ}
+precision highp float;in vec3 vW,vO,vN;flat in float vM;in vec3 vC;in float vH;out vec4 o;uniform vec3 uOj;uniform vec4 uVe[6];uniform vec4 uTi;uniform float uDis;${GLSL_LUZ}
 float h3(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
 float by(vec2 p){ivec2 i=ivec2(p)&3;int k=i.y*4+i.x;int B[16]=int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5);return (float(B[k])+.5)/16.;}
-void main(){if(uDis>0.&&by(gl_FragCoord.xy)<uDis)discard;for(int i=0;i<4;i++){if(uVe[i].w<=0.||vH<(vM>.5&&vM<2.5?.3:.8)||gl_FragCoord.z>uVe[i].z)continue;vec2 q=(gl_FragCoord.xy-uVe[i].xy)/uVe[i].w;float d=dot(q,q);if(d<1.&&by(gl_FragCoord.xy)>smoothstep(.35,1.,d)*.95+.06)discard;}
+void main(){if(uDis>0.&&by(gl_FragCoord.xy)<uDis)discard;for(int i=0;i<6;i++){if(uVe[i].w<=0.||vH<(vM>.5&&vM<2.5?.3:.8)||gl_FragCoord.z>uVe[i].z)continue;vec2 q=(gl_FragCoord.xy-uVe[i].xy)/uVe[i].w;float d=dot(q,q);if(d<1.&&by(gl_FragCoord.xy)>smoothstep(.35,1.,d)*.95+.06)discard;}
 vec3 n=normalize(vN);vec3 px=floor(vO*16.+n*.25+.001);float r=h3(px),r2=h3(floor(px/3.)+7.);vec3 c=vC;float em=0.;int m=int(vM);float sub=0.;if(m==0)sub=.1;
 if(m==1){float f=fract(vO.y*2.+.02);sub=f<.1?-.34:f>.9?.12:0.;r=mix(r,h3(vec3(px.x*.2+px.z*.2,px.y,floor(vO.y*2.))),.6);if(h3(vec3(floor((vO.x+vO.z)*.9),floor(vO.y*2.),3.))>.5&&fract((vO.x+vO.z)*.9)<.06)sub=-.3;}
 else if(m==2){float fy=vO.y*2.5;float fx=(abs(n.x)>.5?vO.z:vO.x)*1.6+floor(fy)*.5;sub=fract(fy)<.13||fract(fx)<.08?-.36:0.;c*=.86+.3*h3(vec3(floor(fx),floor(fy),1.));}
@@ -61,7 +61,7 @@ precision highp float;layout(location=0)in vec3 aA;layout(location=1)in vec2 aL;
 void main(){int f=int(aF);vF=ivec2(f>>2&1,f>>4&1);vU=vec3(aU,float(f&3));vC=aC;vL=vec3(1.);
 if(uModo>2.5){gl_Position=vec4(aA.xy,0.,1.);return;}
 if(uModo>1.5){gl_Position=uVP*vec4(aA,1.);if((f>>3&1)==0)vL=mix(luzDe(aA,vec3(0.,1.,0.),1.,1.),vec3(1.),.35);return;}
-vec3 p=aA+uDer*aL.x-uArr*aL.y;gl_Position=uVP*vec4(p,1.);vec4 q=uVP*vec4(aA+uHac*.45,1.);gl_Position.z=q.z/q.w*gl_Position.w;if((f>>3&1)==0){float s=sombra1(aA+vec3(0.,.7,.25));vL=luzDe(aA,vec3(0.,.92,.38),mix(1.,s,.85),1.);vL=min(vL,vec3(1.));}}`,
+vec3 p=aA+uDer*aL.x-uArr*aL.y;gl_Position=uVP*vec4(p,1.);vec4 q=uVP*vec4(aA+uHac*.45+((f>>6&1)==1?vec3(0.,max(0.,-aL.y)/max(.3,uArr.y),.35):vec3(0.)),1.);gl_Position.z=q.z/q.w*gl_Position.w;if((f>>3&1)==0){float s=sombra1(aA+vec3(0.,.7,.25));vL=luzDe(aA,vec3(0.,.92,.38),mix(1.,s,.85),1.);vL=min(vL,vec3(1.));}}`,
   `#version 300 es
 precision highp float;precision highp sampler2DArray;in vec3 vU;in vec4 vC;flat in ivec2 vF;in vec3 vL;out vec4 o;uniform sampler2DArray tA;uniform vec2 uTA;
 void main(){vec2 t=vU.xy;if(vF.y==0){vec2 k=t*uTA,i=floor(k+.5),w=max(fwidth(k),vec2(1e-4));t=(i+clamp((k-i)/w,-.5,.5))/uTA;}vec4 c=texture(tA,vec3(t,vU.z))*vC.a;c.rgb*=vC.rgb*vL;if(vF.x==1)c.a=0.;if(c.a<.004&&dot(c.rgb,c.rgb)<1e-5)discard;o=c;}`],
@@ -119,7 +119,7 @@ function tamano3() {
 
 // ----- Atlas: cada dibujo se sube una sola vez -----
 const ATL = {
-  N: 2048, L: 3, sh: null, l: 0, blanco: null, subidas: 0,
+  N: 2048, L: 6, sh: null, l: 0, blanco: null, subidas: 0,
   ini() { const g = V3.gl; g.activeTexture(g.TEXTURE4); this.t = g.createTexture(); g.bindTexture(g.TEXTURE_2D_ARRAY, this.t); g.texStorage3D(g.TEXTURE_2D_ARRAY, 1, g.RGBA8, this.N, this.N, this.L); for (const [k, v] of [[g.TEXTURE_MIN_FILTER, g.LINEAR], [g.TEXTURE_MAG_FILTER, g.LINEAR], [g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE]]) g.texParameteri(g.TEXTURE_2D_ARRAY, k, v); g.activeTexture(g.TEXTURE0); this.vacia(); },
   vacia() { const q = V3.gl, f = q.createFramebuffer(); q.bindFramebuffer(q.FRAMEBUFFER, f); q.clearColor(0, 0, 0, 0); q.disable(q.SCISSOR_TEST); for (let i = 0; i < this.L; i++) { q.framebufferTextureLayer(q.FRAMEBUFFER, q.COLOR_ATTACHMENT0, this.t, 0, i); q.clear(q.COLOR_BUFFER_BIT); } q.bindFramebuffer(q.FRAMEBUFFER, null); q.deleteFramebuffer(f); this.g = (this.g || 0) + 1; this.l = 0; this.y = 0; this.sh = []; const c = lienzo(4, 4), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 4, 4); const e = this.pon(c); this.blanco = [(e.x + 2) / this.N, (e.y + 2) / this.N, e.l]; },
   hueco(w, h) { for (const s of this.sh) if (s.h >= h && s.h <= h * 1.35 + 4 && this.N - s.x >= w) { const o = { x: s.x, y: s.y, l: s.l }; s.x += w; return o; } if (this.y + h > this.N) { if (this.l + 1 >= this.L) return null; this.l++; this.y = 0; } const s = { x: w, y: this.y, h, l: this.l }; this.sh.push(s); this.y += h; return { x: 0, y: s.y, l: s.l }; },

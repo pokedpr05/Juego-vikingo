@@ -147,7 +147,7 @@ const CR = {
   esqueleto: { n: 'Esqueleto', ia: 'caza', hp: 42, v: 2.6, r: .36, dm: { c: 17 }, al: 1.3, cd: 1.7, ve: 8, arma: 'espadaBronce', dr: [['hueso', 1, 3, 1], ['tfEsqueleto', 1, 1, .1]], deb: { g: 1.5 }, res: { p: .4, c: .8, v: 0 } },
   trol: { n: 'Trol', ia: 'caza', hp: 480, v: 2.6, r: .8, dm: { g: 46 }, al: 2.6, cd: 2.6, ve: 10, pre: .8, area: 1.6, dr: [['pielTrol', 4, 6, 1], ['moneda', 15, 30, 1], ['raizVieja', 1, 1, .5], ['tfTrol', 1, 1, .5]], deb: { p: 1.4 }, res: { g: .6 }, destroza: 1 },
   draugr: { n: 'Draugr', ia: 'caza', hp: 110, v: 2.5, r: .38, dm: { c: 36 }, al: 1.4, cd: 1.8, ve: 8, arma: 'hachaHierro', dr: [['entranas', 1, 2, .9], ['tfDraugr', 1, 1, .1]], res: { v: 0 } },
-  draugrA: { n: 'Draugr arquero', ia: 'tira', spr: 'draugr', hp: 100, v: 2.4, r: .38, dm: { p: 32 }, al: 8, cd: 2.6, ve: 10, pr: 'flecha', arma: 'arcoFino', dr: [['entranas', 1, 2, .9], ['tfDraugr', 1, 1, .1]], res: { v: 0 } },
+  draugrA: { n: 'Draugr arquero', ia: 'tira', hp: 100, v: 2.4, r: .38, dm: { p: 32 }, al: 8, cd: 2.6, ve: 10, pr: 'flecha', arma: 'arcoFino', dr: [['entranas', 1, 2, .9], ['tfDraugr', 1, 1, .1]], res: { v: 0 } },
   sanguijuela: { n: 'Sanguijuela', ia: 'caza', hp: 60, v: 3.2, r: .4, dm: { p: 18, v: 26 }, al: 1.1, cd: 2, ve: 6, agua: 1, dr: [['sangre', 1, 2, 1]] },
   babosa: { n: 'Baba', ia: 'caza', spr: 'sanguijuela', verde: 1, hp: 60, v: 2.2, r: .45, dm: { g: 8, v: 40 }, al: 1.4, cd: 2.6, ve: 6, area: 1.3, dr: [['baba', 1, 3, 1]], res: { g: .4, v: 0 }, deb: { c: 1.2, f: 1.3 } },
   anima: { n: 'Ánima', ia: 'caza', hp: 70, v: 3, r: .35, dm: { h: 26 }, al: 1.2, cd: 1.8, ve: 9, vuela: 1, luz: '#8affe0', dr: [['cadena', 1, 1, .5], ['hueso', 1, 2, .6]], res: { p: .5, c: .5, g: .5, v: 0 }, deb: { f: 1.8 } },

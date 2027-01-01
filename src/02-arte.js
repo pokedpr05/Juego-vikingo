@@ -64,7 +64,7 @@ const NEGRO = '#17131c';
 // Densidad del arte: cuántos píxeles reales hay por cada píxel lógico (1 clásico, 2 alta, 3 máxima)
 let HD = 2;
 // Las hojas de sprites guardan su tamaño lógico; el dibujo fino vive en .hd y drawImage lo usa solo
-{ const C = CanvasRenderingContext2D.prototype, dr = C.drawImage; C.drawImage = function (i, a, b, c, d, e, f, g, h) { const H = i.hd; if (!H) return dr.apply(this, arguments); const n = arguments.length; if (n === 3) return dr.call(this, H, a, b, i.width, i.height); if (n === 5) return dr.call(this, H, a, b, c, d); const k = H.width / i.width; return dr.call(this, H, a * k, b * k, c * k, d * k, e, f, g, h); }; }
+if (typeof CanvasRenderingContext2D !== 'undefined') { const C = CanvasRenderingContext2D.prototype, dr = C.drawImage; C.drawImage = function (i, a, b, c, d, e, f, g, h) { const H = i.hd; if (!H) return dr.apply(this, arguments); const n = arguments.length; if (n === 3) return dr.call(this, H, a, b, i.width, i.height); if (n === 5) return dr.call(this, H, a, b, c, d); const k = H.width / i.width; return dr.call(this, H, a * k, b * k, c * k, d * k, e, f, g, h); }; }
 // rampa continua: entre tono y tono de la paleta hay 8 pasos intermedios
 const _ramp = new WeakMap();
 function rampa(pal) { let r = _ramp.get(pal); if (r) return r; const n = pal.length, P = pal.map(col), N = n * 8; r = new Uint32Array(N); for (let i = 0; i < N; i++) { const f = clamp((i + .5) / 8 - .5, 0, n - 1), a = Math.min(n - 1, Math.floor(f)), b = Math.min(n - 1, a + 1); r[i] = mezcla(P[a], P[b], suave(f - a)); } _ramp.set(pal, r); return r; }
@@ -144,7 +144,7 @@ class Px {
 function lienzo(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 // lienzo lógico con hoja fina detrás; devuelve [lienzo, contexto ya escalado]
 function lienzoHD(w, h) { const c = lienzo(w, h); if (HD === 1) return [c, c.getContext('2d')]; c.hd = lienzo(w * HD, h * HD); const x = c.hd.getContext('2d'); x.scale(HD, HD); return [c, x]; }
-function spr(w, h, f, borde = NEGRO) { const p = new Px(w, h); f(p); if (borde) p.borde(borde); return p.lienzo(); }
+function spr(w, h, f, borde = NEGRO) { const p = new Px(w, h); f(p); if (borde) p.borde(borde); if (p.post) for (const q of p.post) q(); return p.lienzo(); }
 function silueta(c, color) {
   const k = 's' + color; if (c[k]) return c[k]; if (c.hd) { const o = lienzo(c.width, c.height); o.hd = silueta(c.hd, color); return c[k] = o; }
   const o = lienzo(c.width, c.height), x = o.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, o.width, o.height);
@@ -153,195 +153,7 @@ function silueta(c, color) {
 const _cache = {};
 const memo = (k, f) => _cache[k] || (_cache[k] = f());
 
-// ---------- Personas ----------
-// dir: 0 abajo, 1 arriba, 2 derecha. f: 0 quieto, 1-4 pasos
-const OJO = ['#cfd6dc', '#ffffff'], PUPILA = ['#141220', '#2a2740'];
-// mechones finos que siguen la curva del cráneo
-function mechones(p, cx, cy, rx, ry, pal, d) { for (let i = 0; i < 9; i++) { const t = i / 8 * 2 - 1, x = cx + t * rx * .92, a = d === 1 ? -.5 : 0; p.m(cx + t * rx * .25 + a * 2, cy - ry * .82, x + a, cy + ry * (d === 2 ? .75 : .55) * Math.sqrt(1 - t * t * .8), .22, .3, pal, { b: i % 2 ? .2 : -.24 }); } }
-// ribetes, pliegues y vendas
-function ropaFina(p, cx, y, rx, tun, d) { if (p.k === 1) return; for (const q of [-.55, .05, .6]) p.m(cx + q * rx, 22.2 + y, cx + q * rx * 1.15, 24 + y, .28, .32, tun, { b: -.28 }); p.fino(cx - rx, 23.2 + y, cx + rx, 24.3 + y, (a, b) => p.g(a, b) ? (((a * 2.2 | 0) + (b * 2 | 0)) % 3 ? PAL.oro[2] : PAL.maderaO[2]) : 0); if (d === 0) { p.m(cx - 2.2, 14.6 + y, cx, 17.4 + y, .4, .35, PAL.oro, { b: -.1 }); p.m(cx + 2.2, 14.6 + y, cx, 17.4 + y, .4, .35, PAL.oro, { b: -.1 }); } }
-// placas y remaches
-function mallaFina(p, cx, cy, rx, ry, m) { if (p.k === 1) return; const R = rampa(m), N = R.length; p.fino(cx - rx, cy - ry, cx + rx, cy + ry, (a, b) => { const u = (a - cx) / rx, v = (b - cy) / ry; if (u * u + v * v > .86) return 0; const fi = Math.floor(b / 1.2), q = ((a + (fi & 1) * .7) % 1.4) / 1.4 - .5, w = b / 1.2 % 1; return R[clamp(Math.floor((.6 - u * .22 - v * .2 + (w < .3 ? .16 : w > .72 ? -.2 : 0) - Math.abs(q) * .24) * N), 0, N - 1)]; }); p.m(cx - rx * .9, cy + ry * .78, cx + rx * .9, cy + ry * .78, .45, .45, m, { b: .18 }); }
-function persona(L, dir, f) {
-  // f: 0 quieto, 1-8 ciclo completo de paso
-  return spr(26, 32, p => {
-    const fa = (f - 1) / 8 * TAU, sn = f ? Math.sin(fa) : 0, cs = f ? Math.cos(fa) : 0, bob = f && Math.abs(sn) > .6 ? 1 : 0, y = 2 + bob;
-    const piel = L.piel || PAL.piel, tun = L.tunica || PAL.cuero, pan = L.pantalon || PAL.barro, bota = L.botas || PAL.maderaO, pelo = L.pelo || PAL.ambar;
-    const capa = L.capa;
-    if (dir === 2) {
-      const a = sn * 3.6, l1 = Math.max(0, cs) * 2.2, l2 = Math.max(0, -cs) * 2.2; // una pierna se apoya mientras la otra avanza en el aire
-      if (capa) { p.m(10, 16 + y, 7 - Math.abs(sn) * 1.6 - (f ? 1 : 0), 25 + y - Math.abs(cs) * (f ? 1.2 : 0), 3, 3.4, capa, { b: -.1 }); if (p.k > 1) { const ex = 7 - Math.abs(sn) * 1.6 - (f ? 1 : 0), ey = 25 + y - Math.abs(cs) * (f ? 1.2 : 0); for (let i = -1; i < 2; i++) p.m(10 + i * 1.1, 16 + y, ex + i * 1.9, ey + 1, .35, .5, capa, { b: i ? .2 : -.3 }); } }
-      const pierna = (d, l, o, t) => { const rx = 12.5 + d * .5 + l * .7; p.m(12.5, 22 + y, rx, 24.6 - l * .4, 1.9, 1.8, pan, o); p.m(rx, 24.6 - l * .4, 12.5 + d, 27 - l, 1.8, 1.7, pan, o); p.r(Math.round(11.4 + d), Math.round(27 - l), 4, 2, bota[t]); };
-      pierna(-a, l2, { b: -.2 }, 1); p.m(13, 17 + y, 13 + a * .8, 22 + y, 1.5, 1.4, L.pecho || tun, { b: -.2 }); pierna(a, l1, {}, 2);
-      p.e(13, 19 + y, 4.6, 5.4, tun); ropaFina(p, 13, y, 4.3, tun, 1); p.r(9, 21 + y, 8, 1, PAL.maderaO[1]); p.p(15, 21 + y, PAL.bronce[3]);
-      if (L.pecho) { p.e(13, 17.5 + y, 4.4, 3.8, L.pecho); mallaFina(p, 13, 17.5 + y, 4.2, 3.5, L.pecho); }
-      p.m(12, 17 + y, 12 - a * .8, 22 + y - Math.abs(a) * .25, 1.7, 1.5, L.pecho || tun, { b: .08 }); if (L.pecho) p.e(12.4, 15.8 + y, 2.5, 2, L.pecho, { b: .1 }); p.r(Math.round(11 - a * .8), Math.round(22 + y - Math.abs(a) * .25), 2, 2, piel[3]);
-      p.e(14, 9 + y, 5.4, 5.2, piel);
-      if (p.k > 1) { p.e(17.3, 10 + y, 1, 1.15, OJO); p.e(17.7, 10.1 + y, .6, .9, PUPILA); p.m(16.2, 8.4 + y, 18.6, 8.6 + y, .35, .3, L.pelo || piel, { b: -.3 }); p.e(19.3, 11.2 + y, .9, .8, piel); } else { p.r(17, 9 + y, 1, 2, '#1c1a26'); p.p(19, 11 + y, piel[2]); }
-      if (L.pelo !== null) {
-        p.e(12.2, 5.8 + y, 5.6, 3.4, pelo); p.e(9.6 - (f ? .5 : 0), 10 + y - Math.abs(cs) * (f ? .8 : 0), 2.4, 4.4, pelo, { b: -.08 }); if (p.k > 1) { p.m(14.5, 5.6 + y, 17.6, 7 + y, 1.5, .8, pelo, { b: .05 }); mechones(p, 12.2, 5.8 + y, 5.4, 3.3, pelo, 1); const q = Math.abs(cs) * (f ? .8 : 0); for (let i = 0; i < 3; i++) p.m(8.6 + i * .9, 8 + y, 8.2 + i * .8 - (f ? .6 : 0), 13.4 + y - q, .3, .2, pelo, { b: i % 2 ? .25 : -.25 }); } else p.r(15, 6 + y, 3, 1, pelo[2]);
-        if (L.barba) { p.e(16, 14.4 + y, 2.9, 2.6, pelo, { b: .05 }); if (p.k > 1) { p.m(17, 15.6 + y, 17.2 - (f ? .6 : 0), 19 + y, 1, .55, pelo); p.e(17.1 - (f ? .5 : 0), 18 + y, .75, .55, PAL.oro); for (let i = 0; i < 4; i++) p.m(14.6 + i, 13 + y, 14.9 + i * .8, 16.2 + y, .25, .15, pelo, { b: i % 2 ? .22 : -.25 }); p.m(16.4, 12.3 + y, 19, 12.5 + y, .5, .3, pelo, { b: -.12 }); } else p.r(17, 12 + y, 2, 1, pelo[1]); }
-      }
-    } else {
-      const at = dir === 1;
-      if (capa && !at) { p.r(7, 16 + y, 12, 9, capa[1]); }
-      for (const s of [-1, 1]) {
-        const k = Math.max(0, sn * s) * 3, cx = 13 + s * 2.6, base = 28 - k;
-        p.m(cx, 22 + y, cx - s * k * .2, base - 2, 1.9, 1.8, pan); p.r(Math.round(cx - 2 - s * k * .2), Math.round(base - 1), 4, 2, bota[k > 1 ? 3 : 2]);
-      }
-      const gi = Math.round(sn * .7);
-      p.e(13, 19 + y, 5.4, 5.4, tun); ropaFina(p, 13, y, 5.1, tun, at ? 2 : 0); p.r(8, 21 + y, 10, 1, PAL.maderaO[1]); if (!at) p.r(12 + gi, 21 + y, 2, 1, PAL.bronce[3]);
-      if (L.pecho) { p.e(13, 17.6 + y, 5.3, 4, L.pecho); mallaFina(p, 13, 17.6 + y, 5.1, 3.7, L.pecho); if (!at) p.r(13 + gi, 15 + y, 1, 5, L.pecho[1]); }
-      for (const s of [-1, 1]) { const k = sn * s * 1.8; p.m(13 + s * 5.4, 16.5 + y, 13 + s * (6.2 - Math.abs(k) * .3), 21 + y + k, 1.7, 1.5, L.pecho || tun, { b: s < 0 ? .1 : -.08 }); if (L.pecho) p.e(13 + s * 5, 15.9 + y, 2.5, 1.9, L.pecho, { b: s < 0 ? .12 : 0 }); p.r(Math.round(12 + s * (6.2 - Math.abs(k) * .3)), Math.round(21.5 + y + k), 2, 2, piel[3]); }
-      if (capa && at) { const on = Math.round(sn * 1.2); p.e(13, 16 + y, 6, 3, capa); p.poli([[7, 16 + y], [19, 16 + y], [20 + on, 26 + y - (f ? Math.abs(cs) : 0)], [6 + on, 26 + y - (f ? Math.abs(cs) : 0)]], (x, yy) => capa[clamp(3 - Math.floor((x - 6) / 5) + ((x + on + (yy >> 2)) % 5 === 0 ? -1 : 0), 0, 4)]); }
-      p.e(13, 9 + y, 5.8, 5.2, piel);
-      if (!at) {
-        if (p.k > 1) { for (const q of [-1, 1]) { p.e(13 + q * 2.6, 10 + y, 1.15, 1.2, OJO); p.e(13 + q * 2.45, 10.15 + y, .7, .95, PUPILA); p.m(13 + q * 1.4, 8.7 + y, 13 + q * 3.8, 8.3 + y, .4, .3, L.pelo || piel, { b: -.3 }); } p.e(13, 11.3 + y, .95, .9, piel, { b: .06 }); p.e(9, 11.6 + y, 1, .6, PAL.carne, { b: .25 }); p.e(17, 11.6 + y, 1, .6, PAL.carne, { b: .15 }); } else { p.r(10, 9 + y, 1, 2, '#1c1a26'); p.r(15, 9 + y, 1, 2, '#1c1a26'); p.p(13, 11 + y, piel[1]); }
-        if (L.pelo !== null) {
-          p.e(13, 5.6 + y, 6.2, 3.6, pelo); if (p.k > 1) { p.m(8, 6.5 + y, 7.7, 12.4 + y, 1.1, .8, pelo); p.m(18, 6.5 + y, 18.3, 12.4 + y, 1.1, .8, pelo, { b: -.15 }); mechones(p, 13, 5.6 + y, 6, 3.5, pelo, 0); } else p.r(7, 6 + y, 2, 6, pelo[2]).r(17, 6 + y, 2, 6, pelo[1]);
-          if (L.barba) { p.e(13, 14 + y, 4.6, 3.4, pelo, { b: .05 }); if (p.k > 1) { for (let i = 0; i < 7; i++) p.m(9.8 + i * 1.07, 13 + y, 10.6 + i * .8, 16.6 + y - Math.abs(i - 3) * .3, .25, .15, pelo, { b: i % 2 ? .22 : -.24 }); p.m(11, 12.5 + y, 15, 12.5 + y, .6, .6, pelo, { b: -.1 }); p.m(12.2, 13.5 + y, 13.8, 13.5 + y, .35, .35, PAL.carne, { b: -.3 }); for (const q of [-1, 1]) { p.m(13 + q * 1.5, 16 + y, 13 + q * 1.7 + gi * .5, 19.6 + y, .95, .5, pelo, { b: q < 0 ? .08 : -.05 }); p.e(13 + q * 1.65 + gi * .4, 18.4 + y, .8, .6, PAL.oro); } } else { p.r(11, 12 + y, 4, 1, pelo[1]); p.r(12 + gi, 17 + y, 2, 2, pelo[2]); } }
-        }
-      } else if (L.pelo !== null) { p.e(13, 8 + y, 6.3, 5.8, pelo); if (p.k > 1) { mechones(p, 13, 8 + y, 6, 5.6, pelo, 2); for (let i = 0; i < 4; i++) p.e(13 + gi * i * .3, 13 + y + i * 1.5, 1.35 - i * .12, 1.05, pelo, { b: i % 2 ? .08 : -.06 }); } else p.r(12 + gi, 12 + y, 2, 5, pelo[2]); p.p(12 + gi, 17 + y, PAL.oro[3]); }
-    }
-    if (L.orejas && dir !== 1) { if (dir === 2) p.poli([[11, 9 + y], [13, 11 + y], [7, 6 + y]], piel[3]); else { p.poli([[7, 9 + y], [8, 12 + y], [3, 7 + y]], piel[3]); p.poli([[18, 9 + y], [18, 12 + y], [23, 7 + y]], piel[2]); } }
-    if (L.ojos) { const c = L.ojos; if (dir === 2) p.r(17, 9 + y, 2, 1, c); else if (!dir) { p.r(9, 9 + y, 2, 1, c); p.r(15, 9 + y, 2, 1, c); } }
-    if (L.calavera && dir !== 1) { const cx = dir === 2 ? 16 : 13; p.r(cx - (dir ? 1 : 3), 13 + y, dir ? 4 : 6, 1, PAL.hueso[0]); for (let i = 0; i < 3; i++) p.r(9, 16 + i * 2 + y, 8, 1, PAL.hueso[1]); }
-    if (L.casco) casco(p, L.casco, L.cascoT, dir, y);
-    // en modo zurdo o derecho el arma se dibuja aparte
-  }).valueOf();
-}
-function casco(p, m, tipo, dir, y) {
-  const cx = dir === 2 ? 13.4 : 13;
-  if (tipo === 'capucha') { p.e(cx, 6.6 + y, 6.6, 5, m); if (dir !== 1) p.r(dir === 2 ? 15 : 9, 8 + y, dir === 2 ? 4 : 8, 2, m[0]); if (dir === 0) p.r(9, 9 + y, 8, 2, PAL.piel[2]).r(10, 9 + y, 1, 2, '#1c1a26').r(15, 9 + y, 1, 2, '#1c1a26'); return; }
-  if (tipo === 'lobo') {
-    p.e(cx, 5.8 + y, 6.6, 4.4, m); for (const s of dir === 2 ? [-.5] : [-1, 1]) p.poli([[cx + s * 4 - 2, 3 + y], [cx + s * 4 + 2, 3 + y], [cx + s * 5, -1 + y]], m[2]);
-    p.r(8, 8 + y, dir === 2 ? 11 : 10, 1, m[4]); return;
-  }
-  p.e(cx, 5.6 + y, 6.2, 4.4, m); if (p.k > 1) { p.m(7.4, 8 + y, dir === 2 ? 19.4 : 18.6, 8 + y, 1.05, 1.05, m, { b: -.18 }); for (let i = 0; i < 6; i++) p.e(8 + i * 2.05, 8 + y, .42, .42, PAL.oro); for (const q of [-.55, .55]) p.m(cx + q * 2, 1.9 + y, cx + q * 8, 6.8 + y, .28, .28, m, { b: q < 0 ? .25 : -.3 }); } else { p.r(7, 7 + y, dir === 2 ? 13 : 12, 2, m[1]); for (let i = 0; i < 4; i++) p.p(8 + i * 3, 7 + y, m[4]); }
-  if (dir === 0) p.r(12, 8 + y, 2, 4, m[2]); if (dir === 2) p.r(18, 8 + y, 1, 3, m[2]);
-  p.r(cx, 1 + y, 1, 5, m[4]); if (tipo === 'cuernos' && p.k > 1) { for (const s of dir === 2 ? [-.3] : [-1, 1]) { const X = cx + s * 5.6; p.m(X, 6.4 + y, X + s * 2.6, 4.6 + y, 1.25, 1, PAL.hueso); p.m(X + s * 2.6, 4.6 + y, X + s * 3, .6 + y, 1, .35, PAL.hueso, { b: .08 }); p.e(X, 6.4 + y, 1.1, 1.2, PAL.oro); } return; }
-  if (tipo === 'cuernos') for (const s of dir === 2 ? [0] : [-1, 1]) { const X = cx + s * 6; p.l(X, 6 + y, X + s * 2, 4 + y, PAL.hueso[3]); p.l(X + s * 2, 4 + y, X + s * 2, 1 + y, PAL.hueso[4]); p.l(X + s, 5 + y, X + s, 3 + y, PAL.hueso[2]); }
-}
-// ---------- Cuadrúpedos ----------
-// ps: 0 normal, 1 agazapado o pastando, 2 muerde/embiste, 3 encabritado, 4 herido
-function cuadrupedo(o, f, ps = 0) {
-  const W = o.w || 34, H = o.h || 26;
-  return spr(W, H, p => {
-    const P = o.pal, an = f / 8 * TAU, s = Math.sin(an) * (o.paso || 2.4) * 1.25, l1 = f ? Math.max(0, Math.cos(an)) * (o.paso || 2.4) * .6 : 0, l2 = f ? Math.max(0, -Math.cos(an)) * (o.paso || 2.4) * .6 : 0, b = f && Math.abs(Math.sin(an)) < .5 ? Math.max(1, Math.round((o.alto || 5) / 9)) : 0, cab = f ? Math.round(Math.sin(an * 2) * (o.alto || 5) / 9) : 0, cy = o.cy || H - 13, cx = W / 2 - 1, kA = (o.alto || 5) / 5, hx = [0, -2, 3, -1, -3][ps] * kA, hy = [0, 3.4, .6, -5, -2][ps] * kA, del_ = ps === 2 ? 3 * kA : ps === 3 ? 5 * kA : 0, sub = ps === 2 ? 2.4 * kA : ps === 3 ? 7 * kA : 0, L = o.largo || 9, A = o.alto || 5, base = H - 2, g = o.pata || 1.6;
-    const px = L * .68;
-    p.m(cx - px + 1, cy + 2, cx - px + 1 + s, base - l1, g + .5, g, P, { b: -.28 }); p.m(cx + px - 1, cy + 2 - sub * .3, cx + px - 1 - s + del_ * .6, base - l2 - sub * .8, g + .5, g, P, { b: -.28 });
-    if (o.cola) o.cola(p, cx - L, cy - b, P, f >> 1);
-    p.e(cx, cy - b + (ps === 1 ? 1 : 0), L, A, P, { r: o.rug || 0 }); if (ps === 3) p.e(cx + L * .5, cy - b - 2.4 * kA, L * .55, A * .9, P, { r: o.rug || 0 });
-    if (o.panza) p.e(cx - 1, cy + A * .55 - b, L * .7, A * .4, o.panza, { solo: 1 });
-    if (o.lomo) o.lomo(p, cx, cy - b, L, A, f >> 1);
-    p.m(cx - px, cy + 2, cx - px - s, base - l2, g + .7, g, P); p.m(cx + px, cy + 2 - sub * .3, cx + px + s + del_, base - l1 - sub, g + .7, g, P);
-    for (const [q, r, l] of [[-px, -s, l2], [px, s + del_, l1 + sub]]) p.r(Math.round(cx + q + r - g), Math.round(base - 1 - l), Math.round(g * 2), 2, o.pezuna || P[0]);
-    o.cab(p, Math.round(cx + L + hx), Math.round(cy - b + cab + hy), P, f >> 1, ps); if (ps === 2 && o.boca) { const X = Math.round(cx + L + hx + o.boca[0]), Y = Math.round(cy - b + cab + hy + o.boca[1]), q = o.boca[2] || 3; p.poli([[X - q, Y], [X + q, Y - q * .5], [X + q, Y + q]], '#5c0f1a'); p.p(X + q - 1, Y - q * .4, '#fff').p(X + q - 1, Y + q - 1, '#fff').p(X, Y, '#fff'); }
-  });
-}
-const CUAD = {
-  jabali: {
-    boca: [6, 5, 2], pal: PAL.jabali, w: 34, h: 25, largo: 9.5, alto: 6, cola: (p, x, y) => p.l(x, y - 2, x - 3, y - 4, PAL.jabali[3]),
-    lomo: (p, x, y, L, A) => { for (let i = -8; i < 8; i += .55) { const t = y - A * Math.sqrt(1 - (i / 9.6) ** 2) + 1.4; p.br(x + i, t, 3 + hash(i * 9 | 0, 3, 1) * 1.8 * (1 - Math.abs(i) / 14), -1.3, 1, ['#170d0c', '#2b1a17', '#46291f', '#6b4332']); } },
-    cab: (p, x, y, P) => { p.e(x, y + 1, 5.4, 4.6, P); p.e(x + 4.5, y + 3, 2.8, 2.3, PAL.carne, { b: -.1 }); p.poli([[x - 3, y - 3], [x, y - 3], [x - 3, y - 7]], P[1]); p.l(x + 3, y + 4, x + 5, y, PAL.hueso[4]); p.p(x + 4, y + 4, PAL.hueso[3]); p.p(x + 1, y - 1, '#ffd0a0'); }
-  },
-  ciervo: {
-    pal: PAL.ciervo, w: 36, h: 38, largo: 8.5, alto: 4.6, cy: 22, pata: 1.1, paso: 3.4, panza: PAL.hueso, cola: (p, x, y) => p.e(x, y - 2, 1.8, 2.2, PAL.hueso),
-    cab: (p, x, y, P) => {
-      p.m(x - 1, y - 1, x + 3, y - 8, 3, 2, P); p.e(x + 4.5, y - 9.5, 3.6, 2.6, P); p.r(x + 7, y - 10, 2, 2, P[1]); p.p(x + 4, y - 10, NEGRO); p.l(x + 1, y - 11, x - 1, y - 12, P[3]);
-      const h = PAL.hueso; for (const d of [0, 3]) { p.l(x + 2 + d, y - 12, x + d, y - 17, h[2 + (d ? 1 : 0)]); p.l(x + d, y - 17, x + 2 + d, y - 20, h[3]); p.l(x + 1 + d, y - 15, x + 4 + d, y - 17, h[3]); }
-    }
-  },
-  lobo: {
-    boca: [6, 0, 3], pal: PAL.lobo, w: 38, h: 27, largo: 9, alto: 4.7, pata: 1.4, paso: 3.4, panza: PAL.nieve, rug: .35, cola: (p, x, y, P, f) => p.m(x + 1, y - 1, x - 6, y - 3 + (f % 2) * 2, 2.6, 1.2, P),
-    lomo: (p, x, y, L) => p.e(x + L * .55, y - 1.5, 5.4, 5.2, PAL.lobo, { r: .4 }),
-    cab: (p, x, y, P) => { p.e(x + 2, y - 3, 4, 3.6, P); p.m(x + 4, y - 2, x + 8, y - 1.4, 2, 1.2, P, { b: .1 }); p.r(x + 8, y - 3, 2, 1, NEGRO); p.poli([[x - 1, y - 5], [x + 2, y - 5], [x, y - 10]], P[1]); p.poli([[x + 2, y - 5], [x + 5, y - 5], [x + 3, y - 10]], P[2]); p.r(x + 4, y - 4, 2, 1, '#ffd23e'); }
-  },
-  uro: {
-    boca: [7, 8, 2], pal: PAL.uro, w: 52, h: 38, largo: 15, alto: 9, cy: 20, pata: 2.6, paso: 2.6, rug: .3, cola: (p, x, y, P) => { p.l(x, y - 3, x - 3, y + 4, P[1]); p.e(x - 3, y + 6, 1.6, 2.4, P); },
-    lomo: (p, x, y, L) => { p.e(x + L * .5, y - 3, 10, 9, PAL.uro, { r: .5 }); for (let i = 0; i < 16; i++) p.l(x + i, y + 4, x + i, y + 7 + hash(i, 2, 2) * 5, PAL.uro[1 + (i % 2)]); },
-    cab: (p, x, y, P) => { p.e(x + 2, y + 2, 6.4, 6.6, P, { r: .2 }); p.e(x + 6, y + 6, 3.6, 3, PAL.cuero); p.p(x + 8, y + 5, NEGRO); p.r(x + 4, y + 1, 1, 2, '#ffe6b0'); const h = PAL.hueso; p.m(x + 1, y - 3, x + 7, y - 5, 1.7, 1.4, h); p.m(x + 7, y - 5, x + 9, y - 11, 1.4, .8, h); p.m(x - 3, y - 3, x - 5, y - 9, 1.4, .8, h, { b: -.15 }); }
-  },
-  jefeJabali: {
-    boca: [11, 13, 5], pal: ['#2a2a2c', '#47443f', '#6c665a', '#938b78', '#bdb59b'], w: 82, h: 60, largo: 25, alto: 15.5, cy: 33, pata: 4.6, paso: 4, rug: .35,
-    cola: (p, x, y) => p.m(x, y - 6, x - 6, y - 11, 1.6, 1, PAL.piedra),
-    lomo: (p, x, y, L, A) => { for (let i = 0; i < 9; i++) { const X = x - 21 + i * 5.2, h = 7 + hash(i, 1, 4) * 7; p.poli([[X - 3, y - A + 5], [X + 4, y - A + 5], [X - 1, y - A - h + 3]], (a, b) => PAL.piedraC[a < X ? 3 : 1]); } for (let i = 0; i < 26; i++) p.p(x - 20 + hash(i, 2, 4) * 40, y - 12 + hash(i, 3, 4) * 9, PAL.hoja[2 + (i % 3)]); p.l(x - 8, y - 4, x - 2, y + 2, '#ffb347').l(x - 2, y + 2, x + 6, y - 1, '#ff8a2a').l(x + 1, y + 1, x + 2, y + 8, '#ffb347'); },
-    cab: (p, x, y, P) => { p.e(x - 1, y + 3, 13, 12, P, { r: .25 }); p.e(x + 9, y + 8, 6.4, 5.6, PAL.barro); p.p(x + 12, y + 7, NEGRO).p(x + 12, y + 10, NEGRO); p.poli([[x - 9, y - 6], [x - 2, y - 7], [x - 8, y - 17]], P[1]); p.m(x + 4, y + 13, x + 11, y + 10, 2.2, 1.8, PAL.hueso); p.m(x + 11, y + 10, x + 14, y, 1.8, .9, PAL.hueso); p.m(x - 1, y + 13, x + 2, y + 6, 1.8, 1, PAL.hueso, { b: -.1 }); p.r(x + 2, y - 2, 3, 2, '#ffd23e'); p.r(x + 1, y - 4, 5, 1, P[0]); }
-  },
-  jefeOso: {
-    boca: [12, 7, 6], pal: ['#1d221c', '#333a2c', '#505840', '#717a58', '#979e76'], w: 86, h: 66, largo: 25, alto: 16, cy: 36, pata: 5.4, paso: 5, rug: .55,
-    cola: (p, x, y, P) => p.e(x + 1, y - 5, 4, 4, P),
-    lomo: (p, x, y, L, A) => { p.e(x + 12, y - 5, 17, 16, ['#1d221c', '#333a2c', '#505840', '#717a58', '#979e76'], { r: .5 }); p.e(x - 3, y + 2, 9.5, 7.6, ['#0b0a10', '#0b0a10', '#17131c']); for (let i = 0; i < 5; i++) p.m(x - 11 + i * 4.2, y - 5, x - 10 + i * 4.2, y + 9, 1, 1, PAL.hueso); p.e(x - 3, y + 2, 2.6, 2.6, PAL.bruma); for (let i = 0; i < 40; i++) p.p(x - 18 + hash(i, 2, 7) * 40, y - 17 + hash(i, 3, 7) * 13, PAL.hoja[1 + (i % 4)]); for (const [a, b] of [[-8, -15], [4, -20], [16, -20]]) { p.r(x + a, y + b, 2, 4, PAL.hueso[2]); p.e(x + a + 1, y + b, 3.4, 2, PAL.rojo); p.p(x + a, y + b - 1, '#fff'); } },
-    cab: (p, x, y, P) => { p.e(x + 2, y - 4, 11, 10, PAL.hueso, { r: .1 }); p.m(x + 8, y, x + 15, y + 2, 5, 3.4, PAL.hueso); p.r(x + 15, y - 1, 4, 3, NEGRO); p.r(x + 5, y - 6, 4, 4, NEGRO); p.r(x + 6, y - 5, 2, 2, '#8affe0'); p.e(x - 5, y - 13, 4, 4, P); p.e(x + 4, y - 14, 4, 4, P, { b: .05 }); for (let i = 0; i < 5; i++) p.r(x + 8 + i * 2, y + 5, 1, 3, PAL.hueso[4]); p.e(x - 5, y - 3, 7, 10, P, { r: .5 }); }
-  }
-};
-// ---------- Gigantes y humanoides de bultos ----------
-// ps: 1 brazos en alto, 2 golpe abajo, 3 conjuro con los brazos abiertos, 4 herido
-function coloso(o, f, ps = 0) {
-  const k = o.k || 1, W = Math.ceil((o.w || 40) * k), H = Math.ceil((o.h || 48) * k);
-  return spr(W, H, p => {
-    const P = o.pal, c = W / 2, an = f / 8 * TAU, s = Math.sin(an) * 3.4 * k, l1 = f ? Math.max(0, Math.cos(an)) * 2.6 * k : 0, l2 = f ? Math.max(0, -Math.cos(an)) * 2.6 * k : 0, b = f && Math.abs(Math.sin(an)) < .5 ? k : 0, base = H - 2, E = (x, y, a, d, q, z) => p.e(c + x * k, base - y * k - b, a * k, d * k, q || P, Object.assign({ r: o.rug || 0 }, z)), M = (x1, y1, x2, y2, a, d, q, z) => p.m(c + x1 * k, base - y1 * k - b, c + x2 * k, base - y2 * k - b, a * k, d * k, q || P, z);
-    const lg = o.pierna || 12;
-    if (o.tras) o.tras(p, c, base - b, k, E, M, f >> 1);
-    p.m(c - 4 * k, base - lg * k - b, c - 5 * k + s, base - 2 * k - l1, 3.4 * k, 3 * k, P, { b: -.18 }); p.m(c + 4 * k, base - lg * k - b, c + 5 * k - s, base - 2 * k - l2, 3.4 * k, 3 * k, P);
-    if (ps === 3) M(-9, lg + 15, -14, lg + 20, 3, 2.7, P, { b: -.15 }); else if (ps === 1 && o.dosM) M(-9, lg + 15, -7, lg + 25, 3, 2.7, P, { b: -.15 }); else M(-9, lg + 15, -12 - s / k * .6, lg + 1 + Math.abs(s / k) * .4, 3, 2.7, P, { b: -.15 });
-    E(0, lg + 9, o.ancho || 9.5, 10.5); if (o.panza) E(1, lg + 6, 6, 6, o.panza, { r: 0 });
-    if (o.ropa) { p.e(c, base - (lg - 1) * k - b, 9 * k, 4.6 * k, o.ropa); for (let i = -7; i < 8; i++) p.r(c + i * k, base - (lg - 3) * k - b, Math.ceil(k), (2 + hash(i, 1, 8) * 3) * k, o.ropa[1 + (i & 1)]); }
-    E(3, lg + (o.cabY || 21), o.cabR || 6, (o.cabR || 6) * .95);
-    if (o.cara) o.cara(p, c + 3 * k, base - (lg + (o.cabY || 21)) * k - b, k, E, M);
-    const bx = ps === 1 ? 12 : ps === 2 ? 15 : ps === 3 ? 14 : 12 + s / k * .6, by = ps === 1 ? lg + 12 : ps === 2 ? lg - 1 : ps === 3 ? lg + 19 : lg + 1 + Math.abs(s / k) * .3; M(9, lg + 15, bx, by, 3.3, 3, P, { b: .06 });
-    if (o.mano) o.mano(p, c + bx * k, base - (by - 1) * k - b, k, M, ps);
-    if (o.extra) o.extra(p, c, base - b, k, E, M, f >> 1);
-  });
-}
-const COL = {
-  trasgo: { pal: PAL.trasgo, k: .55, w: 40, h: 46, pierna: 8, cabR: 8.4, cabY: 20, ropa: PAL.cuero, cara: (p, x, y, k) => { p.r(x + 1, y - 1, 2, 2, '#ffe14d'); p.r(x - 2, y - 1, 1, 2, '#ffe14d'); p.poli([[x - 4, y - 2], [x - 4, y + 2], [x - 9, y - 4]], PAL.trasgo[2]); p.poli([[x + 4, y - 2], [x + 4, y + 2], [x + 9, y - 4]], PAL.trasgo[3]); p.r(x - 1, y + 3, 4, 1, PAL.trasgo[0]); } },
-  bruto: { pal: PAL.trasgo, k: .86, w: 42, h: 48, pierna: 9, ancho: 11.5, cabR: 6.4, ropa: PAL.maderaO, cara: (p, x, y) => { p.r(x + 2, y - 1, 2, 2, '#ffb52e'); p.r(x - 2, y - 1, 2, 2, '#ffb52e'); p.poli([[x + 5, y - 2], [x + 5, y + 2], [x + 11, y - 5]], PAL.trasgo[3]); p.poli([[x - 5, y - 2], [x - 5, y + 2], [x - 10, y - 5]], PAL.trasgo[1]); p.r(x - 1, y + 3, 5, 1, NEGRO); p.p(x, y + 2, '#fff').p(x + 3, y + 2, '#fff'); }, mano: (p, x, y, k, M) => { p.m(x, y + 2, x + 6, y - 13, 1.6, 3.8, PAL.madera); } },
-  trol: { pal: PAL.trol, k: 1.36, w: 44, h: 50, pierna: 10, ancho: 11.5, panza: ['#43698a', '#658fac', '#7fa8c0', '#93b8cb', '#b4d0dc'], ropa: PAL.barro, cabR: 6.2, cabY: 20, cara: (p, x, y, k) => { p.e(x + 5, y + 2, 3.6, 3, PAL.trol, { b: .1 }); p.r(x + 1, y - 2, 2, 2, '#ffe14d'); p.r(x - 4, y - 2, 2, 2, '#ffe14d'); p.r(x - 5, y - 4, 10, 1, PAL.trol[0]); p.r(x - 3, y + 5, 8, 2, NEGRO); p.r(x - 2, y + 4, 2, 3, PAL.hueso[4]); p.r(x + 4, y + 4, 2, 3, PAL.hueso[4]); for (let i = 0; i < 9; i++) p.l(x - 5 + i, y - 7, x - 7 + i, y - 11 - hash(i, 1, 1) * 3, PAL.maderaO[1 + (i % 2)]); }, mano: (p, x, y, k) => { p.m(x, y + 6, x + 5, y - 26, 2.4, 5.4, PAL.corteza, { t: .5 }); } },
-  golem: { pal: ['#2f3c52', '#4c6078', '#758aa0', '#a3b8c6', '#dcebf0'], k: 1.2, w: 46, h: 50, rug: .35, pierna: 9, ancho: 12, cabR: 5.4, cabY: 19, cara: (p, x, y) => { p.r(x - 1, y - 1, 2, 2, '#7ff0ff'); p.r(x + 4, y - 1, 2, 2, '#7ff0ff'); }, extra: (p, c, b, k) => { for (const [x, y, h] of [[-9, 24, 13], [-4, 27, 12], [10, 23, 12]]) p.poli([[c + (x - 3) * k, b - y * k], [c + (x + 3) * k, b - y * k], [c + x * k, b - (y + h) * k]], (a) => PAL.hielo[a < c + x * k ? 4 : 2]); } },
-  bruja: {
-    pal: PAL.muerto, k: 1.5, w: 44, h: 52, pierna: 6, ancho: 10, cabR: 6, cabY: 23, ropa: PAL.pantano,
-    tras: (p, c, b, k, E) => { E(0, 12, 14, 13, ['#120f16', '#221d29', '#362f3f', '#4b4456', '#655d70'], { r: .4 }); },
-    cara: (p, x, y, k) => { for (let i = -9; i < 7; i++) p.l(x + i, y - 6 + Math.abs(i) * .5, x + i * 1.5 - 1, y + 12 + hash(i, 4, 4) * 9, PAL.pantano[1 + (Math.abs(i) % 3)]); p.e(x + 1, y, 6, 6.6, PAL.muerto); p.r(x - 2, y - 1, 3, 2, '#c8ff4a'); p.r(x + 4, y - 1, 3, 2, '#c8ff4a'); p.m(x + 3, y + 1, x + 8, y + 4, 1.6, .8, PAL.muerto, { b: .1 }); p.r(x - 1, y + 5, 6, 1, NEGRO); p.poli([[x - 12, y - 4], [x + 13, y - 4], [x + 5, y - 9], [x - 1, y - 26], [x - 6, y - 9]], (a, d) => ['#120f16', '#221d29', '#362f3f'][clamp(Math.floor((x + 8 - a) / 7), 0, 2)]); p.r(x - 6, y - 10, 12, 2, PAL.veneno[3]); },
-    mano: (p, x, y, k) => { p.m(x + 1, y + 12, x + 1, y - 34, 1.6, 1.4, PAL.maderaO); p.e(x + 1, y - 36, 4.6, 4.6, PAL.veneno); }
-  },
-  jotun: {
-    pal: ['#24406a', '#3a6292', '#5f8fb8', '#93bfd8', '#d2eef6'], k: 1.95, w: 46, h: 52, pierna: 11, ancho: 11, cabR: 5.8, cabY: 21, ropa: PAL.lobo,
-    cara: (p, x, y, k) => { p.r(x - 3, y - 2, 3, 2, '#fff'); p.r(x + 4, y - 2, 3, 2, '#fff'); p.r(x - 4, y - 4, 12, 1, PAL.hielo[0]); for (let i = -9; i < 10; i++) p.l(x + i, y + 4 + Math.abs(i) * -.2, x + i * .7, y + 14 + (9 - Math.abs(i)) + hash(i, 1, 2) * 3, PAL.nieve[1 + (Math.abs(i) % 4)]); p.r(x - 1, y + 7, 6, 1, NEGRO); for (const s of [-1, 1]) { p.m(x + s * 9, y - 7, x + s * 16, y - 11, 3, 2.2, PAL.hielo); p.m(x + s * 16, y - 11, x + s * 17, y - 21, 2.2, .9, PAL.hielo); } p.e(x, y - 9, 10, 4, PAL.lobo, { r: .4 }); },
-    mano: (p, x, y) => { p.m(x + 1, y + 14, x + 8, y - 44, 2.4, 2.4, PAL.maderaO); p.poli([[x + 2, y - 48], [x + 22, y - 54], [x + 25, y - 38], [x + 17, y - 30], [x + 6, y - 34]], (a, b) => PAL.hielo[clamp(4 - Math.floor((a - x) / 6), 0, 4)]); }
-  },
-  rey: {
-    pal: ['#1c1216', '#38201f', '#5c2f26', '#86472f', '#b4693f'], k: 2, w: 48, h: 56, pierna: 11, ancho: 10.5, cabR: 5.4, cabY: 21, ropa: PAL.rojo,
-    tras: (p, c, b, k, E) => { p.poli([[c - 14 * k, b - 32 * k], [c + 8 * k, b - 32 * k], [c + 6 * k, b - 3 * k], [c - 20 * k, b - 4 * k]], (a, d) => PAL.rojo[(a >> 2) % 3]); },
-    cara: (p, x, y, k) => { p.r(x - 3, y - 2, 3, 3, '#ffe46b'); p.r(x + 4, y - 2, 3, 3, '#ffe46b'); p.r(x - 2, y + 4, 8, 3, '#ff9b2d'); for (let i = 0; i < 4; i++) p.r(x - 1 + i * 2, y + 4, 1, 3, PAL.negro[0]); p.r(x - 10, y - 9, 21, 4, PAL.oro[2]); for (let i = 0; i < 5; i++) p.poli([[x - 10 + i * 4.4, y - 8], [x - 6 + i * 4.4, y - 8], [x - 8 + i * 4.4, y - 18 - (i === 2 ? 5 : 0)]], (a) => PAL.oro[a < x - 8 + i * 4.4 ? 4 : 2]); p.p(x, y - 8, '#7fe0ff').p(x + 1, y - 8, '#7fe0ff'); },
-    extra: (p, c, b, k, E) => { E(-9, 28, 5, 4, PAL.negro); E(10, 28, 5, 4, PAL.negro); p.l(c - 6, b - 44, c + 2, b - 36, '#ff9b2d').l(c + 2, b - 36, c - 3, b - 28, '#ffcf4a').l(c + 6, b - 46, c + 4, b - 38, '#ff9b2d'); },
-    mano: (p, x, y) => { p.m(x, y + 8, x + 2, y - 4, 2, 2, PAL.maderaO); p.r(x - 7, y - 7, 18, 4, PAL.oro[2]); p.poli([[x - 3, y - 7], [x + 7, y - 7], [x + 8, y - 48], [x + 4, y - 58], [x - 1, y - 48]], (a, b) => PAL.fuego[clamp(Math.floor((a - x + 4) / 2.6 + bayer(a, b)), 1, 4)]); }
-  }
-};
-// ---------- Criaturas sueltas ----------
-const CRI_SPR = {
-  sanguijuela: f => spr(34, 18, p => { for (let i = 9; i >= 0; i--) p.e(4 + i * 2.8, 11 + Math.sin(i * .8 + f * 1.57) * 2.4, 2 + Math.min(i, 9 - i * .3) * .5, 2 + Math.min(i, 5) * .55, ['#1c0f1c', '#35182c', '#58283d', '#7f4150', '#aa6b6b']); p.e(31, 11 + Math.sin(7.2 + f * 1.57) * 2.4, 2, 2.6, PAL.carne); }),
-  avispon: f => spr(26, 22, p => { for (const [s, o] of [[-1, 0], [1, 2]]) p.e(12 + o, (f * 2 | 0) % 2 ? 6 : 10, 5, (f * 2 | 0) % 2 ? 5 : 2.4, ['#8fb0c4', '#b8d2de', '#e2f2f5']); p.e(8, 13, 5.6, 3.6, PAL.ambar); p.r(5, 10, 2, 7, NEGRO); p.r(9, 10, 2, 7, NEGRO); p.e(15, 12, 3.6, 3.2, PAL.maderaO); p.e(19, 12, 2.6, 2.6, PAL.ambar); p.p(20, 11, '#d6381f'); p.l(3, 14, 0, 16, NEGRO); }),
-  anima: f => spr(22, 28, p => { p.e(11, 11, 6.5, 7.5, PAL.bruma, { r: .3, s: f + 1 }); for (let i = 0; i < 5; i++) p.l(6 + i * 2.5, 16, 5 + i * 2.5 + Math.sin(f * 1.57 + i) * 2, 21 + hash(i, f, 1) * 5, PAL.bruma[1 + (i % 3)]); p.r(8, 9, 2, 3, '#10303a'); p.r(13, 9, 2, 3, '#10303a'); p.r(10, 14, 3, 2, '#10303a'); }, null),
-  draco: f => spr(48, 38, p => { const a = Math.round(-2 - Math.cos(f * 1.57) * 7), P = PAL.hielo; p.poli([[22, 18], [30, 17], [16, 17 + a - 5], [4, 19 + a]], P[1]); p.m(10, 25, 2, 30, 2, .8, P); p.e(20, 21, 10.5, 5.4, P); p.m(28, 19, 36, 12, 3.4, 2.4, P); p.e(38, 11, 4.8, 3.6, P); p.m(40, 12, 45, 13, 2, 1.2, P); p.r(40, 9, 2, 2, '#ffd23e'); p.l(35, 8, 31, 4, PAL.hueso[4]); p.poli([[18, 19], [28, 19], [20, 18 + a - 9], [8, 12 + a * 1.4], [12, 17 + a * .6]], (x, y) => P[x > 20 ? 3 : 2]); }),
-  serpiente: f => spr(64, 40, p => { const P = PAL.verde; for (let k = 0; k < 2; k++) { const X = 12 + k * 18, h = 10 + Math.sin(f * 1.57 + k * 2) * 3; for (let a = 0; a <= 12; a++) { const t = a / 12 * Math.PI; p.e(X + Math.cos(t) * 8, 34 - Math.sin(t) * h, 4 - k * .2, 4, P); } } p.m(46, 34, 49, 16, 4.6, 4, P); p.e(53, 12, 7, 5, P); p.m(55, 14, 62, 15, 3, 2, P); p.r(54, 9, 2, 2, '#ffd23e'); p.poli([[46, 16], [47, 26], [40, 20]], PAL.rojo[3]); p.r(0, 34, 64, 6, 0); for (let y = 34; y < 40; y++) for (let x = 0; x < 64; x++) p.d[y * 64 + x] = 0; }),
-  cuervo: f => spr(18, 16, p => { const P = ['#0e0e16', '#1b1d2b', '#2c3147', '#454e6b', '#6a7796']; p.e(8, 9, 5, 3.4, P); p.e(12, 6, 2.8, 2.6, P); p.r(15, 6, 2, 1, PAL.paja[3]); p.p(13, 5, '#8affe0'); p.poli([[1, 8], [5, 8], [5, 11], [0, 12]], P[1]); if ((f | 0) % 2) p.poli([[5, 8], [11, 8], [6, 0]], P[2]); p.l(8, 12, 8, 14, PAL.paja[1]); }),
-  cria: f => null
-};
-const LOOK = {
-  esqueleto: { piel: PAL.hueso, tunica: PAL.hueso, pantalon: PAL.hueso, botas: PAL.hueso, pelo: null, ojos: '#ff6a3c', calavera: 1 },
-  draugr: { piel: PAL.muerto, tunica: PAL.barro, pantalon: PAL.maderaO, botas: PAL.maderaO, pelo: PAL.pantano, barba: 1, ojos: '#8dff6a' },
-  berserker: { piel: ['#3a2430', '#5e3a43', '#875658', '#ad786f', '#d2a18f'], tunica: PAL.negro, pantalon: PAL.rojo, botas: PAL.negro, pelo: PAL.rojo, barba: 1, ojos: '#ffd23e', casco: PAL.negro, cascoT: 'cuernos', pecho: PAL.negro },
-  mercader: { tunica: PAL.morado, pantalon: PAL.maderaO, botas: PAL.cuero, pelo: PAL.lana, barba: 1, casco: PAL.morado, cascoT: 'capucha', capa: PAL.verde }
-};
-function sprCriatura(tipo, dir, f, ps = 0) {
-  return memo('c' + tipo + dir + f + '_' + ps, () => {
-    if (CUAD[tipo]) return cuadrupedo(CUAD[tipo], f, ps);
-    if (COL[tipo]) return coloso(COL[tipo], f, ps);
-    if (LOOK[tipo]) return persona(LOOK[tipo], dir, f ? f : 0);
-    return CRI_SPR[tipo](f / 2, ps);
-  });
-}
+const CUAD = {}, COL = {}, CRI_SPR = {}; // las criaturas se dibujan en ARTE (02d a 02g)
 
 // ---------- Árboles, rocas y plantas ----------
 function conifera(p, cx, yb0, n, paso, w0, dw, h, pal, s, nev) { // ramas en capas, con agujas

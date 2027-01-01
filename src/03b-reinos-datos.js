@@ -54,7 +54,7 @@ CX('anima', 'espiritu', 'flota', 'mira', [['zarpa', 2, 0, 1.2], ['parpadeo', 2, 
 const cri = (id, n, o, dr) => { CR[id] = Object.assign({ n, ia: 'caza', dr }, o); };
 // Midgard: dos refuerzos
 cri('cuervoG', 'Cuervo de la horca', { hp: 20, v: 4.6, r: .36, dm: { p: 8 }, cd: 2, ve: 9, vuela: 1, mat: 'carne', mov: 'aleteo', oc: 'mira', ats: [['picado', 1, 0, 4]] }, [['plumaN', 1, 2, .9]]);
-cri('seidrona', 'Huldra', { spr: 'elfo', tinte: 1, hp: 70, v: 2.9, r: .38, dm: { g: 14, v: 10 }, cd: 2.4, ve: 9, ia: 'tira', al: 6.5, pr: 'veneno', mat: 'planta', mov: 'erguido', oc: 'mira', ats: [['tiro', 3, 1.5, 6.5], ['raices', 2, 1.5, 6]] }, [['cardo', 1, 2, .7], ['semZanahoria', 1, 2, .5], ['seta', 1, 2, .6]]);
+cri('seidrona', 'Huldra', { spr: 'huldra', hp: 70, v: 2.9, r: .38, dm: { g: 14, v: 10 }, cd: 2.4, ve: 9, ia: 'tira', al: 6.5, pr: 'veneno', mat: 'planta', mov: 'erguido', oc: 'mira', ats: [['tiro', 3, 1.5, 6.5], ['raices', 2, 1.5, 6]] }, [['cardo', 1, 2, .7], ['semZanahoria', 1, 2, .5], ['seta', 1, 2, .6]]);
 // Alfheim
 cri('elfo', 'Elfo arquero', { ia: 'tira', hp: 250, v: 3.6, r: .38, dm: { p: 82, l: 14 }, al: 8.5, cd: 2.2, ve: 11, pr: 'flecha', arma: 'arco6', mat: 'carne', mov: 'erguido', oc: 'mira', ats: [['tiro', 3, 2, 8.5], ['rafaga', 2, 1, 7], ['lluvia', 1, 3, 9]] }, [['hebra', 1, 3, .9], ['ofr6', 1, 1, .3], ['flecha6', 3, 8, .5]]);
 cri('elfoE', 'Elfo de la guardia', { hp: 300, v: 3.9, r: .38, dm: { c: 92, l: 16 }, cd: 1.5, ve: 10, arma: 'espada6', escudo: .35, mat: 'carne', mov: 'galopeH', oc: 'mira', ats: [['tajo', 3, 0, 1.5], ['estocada', 3, 1, 2.6], ['salto', 1, 2.2, 4.4]] }, [['hebra', 1, 3, .9], ['ofr6', 1, 1, .35]]);

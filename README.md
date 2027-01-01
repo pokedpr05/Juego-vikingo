@@ -6,7 +6,7 @@ Tiene diez biomas de la mitología nórdica: cinco en Midgard y cinco reinos a l
 
 El combate es exigente, al estilo de los juegos souls: esquivas, paradas, críticos, frascos que se rellenan al descansar y jefes con dos fases. Los números de dificultad están en `src/06c-dureza.js`.
 
-Todo el arte se dibuja por código, sin imágenes externas. El mundo 3D (relieve, árboles, casas, agua, luces y sombras) usa WebGL2 sin librerías: `src/08c-gl.js` es el motor, `src/08d-modelos.js` los modelos y `src/08e-escena.js` arma cada cuadro. En Ajustes se elige la vista (3D o clásica 2D), la calidad y la fluidez (hasta 120 Hz); en automático ajusta la resolución sola para no perder cuadros, y con Ver rendimiento se muestran los cuadros por segundo.
+Todo el arte se dibuja por código, sin imágenes externas. Las criaturas y el vikingo están en `src/02c` a `src/02h` (`02i-taller.js` los dibuja en otro hilo para no frenar el juego). El mundo 3D (relieve, árboles, casas, agua, luces y sombras) usa WebGL2 sin librerías: `src/08c-gl.js` es el motor, `src/08d-modelos.js` los modelos y `src/08e-escena.js` arma cada cuadro. En Ajustes se elige la vista (3D o clásica 2D), la calidad y la fluidez (hasta 120 Hz); en automático ajusta la resolución sola para no perder cuadros, y con Ver rendimiento se muestran los cuadros por segundo.
 
 ## Jugar con amigos por wifi
 
