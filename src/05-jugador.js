@@ -37,9 +37,9 @@ function usarItem(s) {
 function comer(s) {
   const j = G.j, I = IT[s.id], y = j.com.find(c => c.id === s.id); if (y && y.t > I.s * .5) { UI.aviso('Todavía te dura ' + I.n.toLowerCase()); return; }
   if (!y && j.com.length >= 3) { const v = j.com.filter(c => c.t < IT[c.id].s * .5).sort((a, b) => a.t - b.t)[0]; if (!v) { UI.aviso('Estás lleno. Espera a que baje una comida.'); Son.oir('error'); return; } j.com.splice(j.com.indexOf(v), 1); }
-  if (y) y.t = I.s; else j.com.push({ id: s.id, t: I.s }); if (!j.stats.comido[s.id]) { j.stats.comido[s.id] = 1; j.stats.comidas++; } quitar(s.id, 1); Son.oir('comer'); calcula(); j.vida = Math.min(j.vidaM, j.vida + I.v * .4);
+  if (y) y.t = I.s; else j.com.push({ id: s.id, t: I.s }); if (!j.stats.comido[s.id]) { j.stats.comido[s.id] = 1; j.stats.comidas++; } j.gesto = { k: 'comer', t: 0, d: .75, ic: I.ic }; quitar(s.id, 1); Son.oir('comer'); calcula(); j.vida = Math.min(j.vidaM, j.vida + I.v * .4);
 }
-function beber(s) { const j = G.j, I = IT[s.id]; if (j.ef.saciado > 0) { UI.aviso('Espera ' + Math.ceil(j.ef.saciado) + ' s para beber otro hidromiel'); return; } if (I.cura) { j.vida = Math.min(j.vidaM, j.vida + I.cura); num(j.x, j.y - 1.6, '+' + I.cura, '#8dff8a'); } if (I.ag) j.ag = Math.min(j.agM, j.ag + I.ag); if (I.ef) { j.ef[I.ef] = I.dur; if (I.ef === 'rVeneno') j.veneno = 0; } else j.ef.saciado = 60; quitar(s.id, 1); Son.oir('beber'); }
+function beber(s) { const j = G.j, I = IT[s.id]; if (j.ef.saciado > 0) { UI.aviso('Espera ' + Math.ceil(j.ef.saciado) + ' s para beber otro hidromiel'); return; } if (I.cura) { j.vida = Math.min(j.vidaM, j.vida + I.cura); num(j.x, j.y - 1.6, '+' + I.cura, '#8dff8a'); } if (I.ag) j.ag = Math.min(j.agM, j.ag + I.ag); if (I.ef) { j.ef[I.ef] = I.dur; if (I.ef === 'rVeneno') j.veneno = 0; } else j.ef.saciado = 60; j.gesto = { k: 'beber', t: 0, d: .8, ic: I.ic }; quitar(s.id, 1); Son.oir('beber'); }
 
 // ---------- Jugador ----------
 function nuevoJugador(nombre, pelo, piel, barba) {
@@ -57,7 +57,7 @@ function calcula() {
 const conSet = n => ['casco', 'pecho', 'piernas', 'capa'].filter(k => G.j.eq[k] && IT[G.j.eq[k].id].set === n).length;
 const resFrio = () => { const j = G.j; return j.ef.rFrio > 0 || (j.poder === 'viento' && j.poderT > 0) || ['pecho', 'capa'].some(k => j.eq[k] && IT[j.eq[k].id].rFrio); };
 const esNoche = () => { const h = hora(); return h < .23 || h > .78; };
-const hora = () => (G.t / DIA + .3) % 1;
+const hora = () => G.horaI != null ? G.horaI : (G.t / DIA + .3) % 1;
 const DIA = 840;
 const enCripta = (y = G.j.y) => y >= HS;
 const biomaEn = (x, y) => { x |= 0; y |= 0; return enMapa(x, y) ? G.w.bio[idx(x, y)] : 0; };
@@ -65,7 +65,7 @@ const terEn = (x, y) => { x = Math.floor(x); y = Math.floor(y); return enMapa(x,
 const estEn = (c, x, y) => G.w.est[c].get(idx(Math.floor(x), Math.floor(y)));
 
 function solido(tx, ty, e) {
-  if (!enMapa(tx, ty)) return true; const k = idx(tx, ty), t = G.w.ter[k]; if (t === MURO) return true; if (e.D && e.D.vuela) return false;
+  if (!enMapa(tx, ty)) return true; const k = idx(tx, ty), t = G.w.ter[k]; if (t === MURO || bloqueado(k)) return true; if (e.D && e.D.vuela) return false;
   const b = G.w.est.b.get(k); if (b) { const P = PZ[b.id]; if (P.sol && !b.ab) return true; }
   if (e.esBarco || (e.D && e.D.mar)) return t !== AGUA && t !== BAJA; if (e.D && t === AGUA) return true; return false;
 }
@@ -123,7 +123,7 @@ function rompeObj(o, a) {
   const D = o.D, j = G.j; if (D.arbol) { j.stats.arboles++; G.caidos.push({ o, t: 0, a: Math.cos(a) >= 0 ? 1 : -1, img: sprObj(D.s, o.v), dr: D.dr }); cambiaObj(o.k, 'tocon'); Son.oir('arbol'); vibrar(20); return; }
   for (const [id, a0, b, pr] of D.dr) { const n = entero(a0, b); if (n && (pr === undefined || Math.random() < pr)) suelta(id, n, o.x, o.y); } chispa(o.x, o.y - .3, 18, D.her === 'tala' ? PAL.madera : PAL.piedra, { v: 4 }); Son.oir('romper'); cambiaObj(o.k, '');
 }
-function recogeObj(o) { const D = o.D; for (const [id, a, b] of D.dr) { const n = entero(a, b); if (n) dar(id, n); } if (o.t === 'panal') { chispa(o.x, o.y - .5, 10, PAL.ambar); danarJ({ v: 6 }, null); UI.aviso('Las abejas silvestres te pican'); } Son.oir('recoger'); o.D.queda ? cambiaObj(o.k, o.D.queda === 'mata' ? 'mataD' : '', D.resp) : cambiaObj(o.k, '', D.resp); if (o.t === 'nucleoS') chispa(o.x, o.y - .6, 14, PAL.fuego, { l: 1 }); }
+function recogeObj(o) { const D = o.D; for (const [id, a, b] of D.dr) { const n = entero(a, b); if (n) dar(id, n); } if (o.t === 'panal') { chispa(o.x, o.y - .5, 10, PAL.ambar); danarJ({ v: 6 }, null); UI.aviso('Las abejas silvestres te pican'); } Son.oir('recoger'); o.D.queda ? cambiaObj(o.k, o.D.queda === 'mata' ? 'mataD' : '', D.resp) : cambiaObj(o.k, '', D.resp); { const n = objEn(Math.floor(o.x), Math.floor(o.y)); if (n) n.tiem = .28; G.j.gesto = { k: 'coger', t: 0, d: .26 }; const q = D.dr[0]; if (q) G.vuelos.push({ ic: IT[q[0]].ic, x: o.x, y: o.y, t: 0 }); } if (o.t === 'nucleoS') chispa(o.x, o.y - .6, 14, PAL.fuego, { l: 1 }); }
 
 function disparar() {
   const j = G.j, I = armaJ(), k = j.tensa; j.tensa = 0; if (!I || I.sk !== 'arco' || k < .18) return; let fl = j.eq.flecha; if (!fl || !j.inv.includes(fl)) fl = j.inv.find(s => s && IT[s.id].t === 'flecha'); if (!fl) { UI.pista('No tienes flechas'); Son.oir('error'); return; } j.eq.flecha = fl;
@@ -151,9 +151,9 @@ function danarJ(dm, src, o = {}) {
 }
 function empuja(e, a, k) { if (e.jefe) k *= .1; else k /= Math.max(1, e.r * 1.7); e.kx = (e.kx || 0) - Math.cos(a) * -k; e.ky = (e.ky || 0) - Math.sin(a) * -k; }
 function morir() {
-  const j = G.j; j.vida = 0; G.modo = 'muerto'; j.stats.muertes++; Son.oir('muerte'); const its = j.inv.filter(Boolean); let tx = j.x, ty = j.y; if (terEn(tx, ty) === AGUA) { for (let r = 1; r < 30; r++) { let ok = 0; for (let a = 0; a < 12; a++) { const x = j.x + Math.cos(a / 12 * TAU) * r, y = j.y + Math.sin(a / 12 * TAU) * r, t = terEn(x, y); if (t !== AGUA && t !== MURO) { tx = x; ty = y; ok = 1; break; } } if (ok) break; } }
+  const j = G.j; j.vida = 0; j.tCae = G.t; j.nada0 = j.nada; G.modo = 'muerto'; j.stats.muertes++; Son.oir('muerte'); const its = j.inv.filter(Boolean); let tx = j.x, ty = j.y; if (terEn(tx, ty) === AGUA) { for (let r = 1; r < 30; r++) { let ok = 0; for (let a = 0; a < 12; a++) { const x = j.x + Math.cos(a / 12 * TAU) * r, y = j.y + Math.sin(a / 12 * TAU) * r, t = terEn(x, y); if (t !== AGUA && t !== MURO) { tx = x; ty = y; ok = 1; break; } } if (ok) break; } }
   if (its.length) G.w.tumbas.push({ x: tx, y: ty, inv: j.inv.slice(), dia: diaN() }); j.inv = new Array(32).fill(null); for (const k in j.eq) j.eq[k] = null; j.aspecto = null; for (const h in j.hab) { j.hab[h][0] = Math.floor(j.hab[h][0] * .95); j.hab[h][1] = 0; } j.barco = null; j.tensa = 0; j.pesca = null; j.sucio = 1; for (const e of G.ents) if (e.jefe) { e.hp = Math.min(e.hpM, e.hp + e.hpM * .3); }
-  setTimeout(() => UI.muerte(), 1500);
+  setTimeout(() => UI.muerte(), 2200);
 }
 function revivir() {
   const j = G.j, c = j.casa && estEn('b', j.casa[0], j.casa[1]) && PZ[estEn('b', j.casa[0], j.casa[1]).id].usa === 'cama' ? j.casa : [W / 2, W / 2 + 1]; j.x = c[0] + .5; j.y = c[1] + 1.2; j.com = []; j.ef = {}; j.veneno = j.fuego = j.mojado = 0; j.atur = 0; j.atk = j.rueda = null; calcula(); j.vida = j.vidaM; j.ag = j.agM; j.inv0 = 5; G.modo = 'juego'; G.ents = G.ents.filter(e => e.dom); G.jefe = null; if (!cuenta('antorcha')) dar('antorcha', 1, { mudo: 1 }); camaraYa(); guardar(true);
@@ -177,8 +177,8 @@ function pasoJugador(dt) {
   let mx = Ent.mx, my = Ent.my, m = Math.min(1, hyp(mx, my)); const cl = j.atk; j.bloq = Ent.bloq && !j.rueda && !cl && !nada && !(I && (I.modo || I.sk === 'arco')); j.tBloq = j.bloq ? j.tBloq + dt : 0; if (!Ent.bloq) j.tBloq = 0; if (j.atur > 0) m = 0;
   let v = 3.5; const quiere = Ent.corre || m > .93; j.corre = quiere && m > .3 && !sob && j.ag > 0 && !j.bloq && !j.sig && !j.tensa && !nada && !cl && !j.agotado; if (j.ag <= 0) j.agotado = 1; if (j.ag > 18) j.agotado = 0;
   if (j.corre) { v = 5.5 * (1 + hab('correr') * .0025); const c = 6.5 * (1 - hab('correr') * .005) * (1 + j.lenE * 2) * (j.poder === 'embestida' && j.poderT > 0 ? .4 : 1) * (t === CAMINO ? .75 : 1); if (m > .3) gastaAg(c * dt); subir('correr', .1 * dt); } if (j.sig) { v = 1.9 + hab('sigilo') * .006; if (m > .2) { j.ag = Math.max(0, j.ag - 1.5 * dt * (conSet('trol') >= 3 ? .5 : 1)); subir('sigilo', .06 * dt); } } if (j.bloq) v *= .5; if (j.tensa) v *= .5; if (nada) { v = 2.2 + hab('nadar') * .012; if (m > .1) { gastaAg(4.6 * (1 - hab('nadar') * .005) * dt); subir('nadar', .1 * dt); } if (j.ag <= 0) { j.ahoga = (j.ahoga || 0) + dt; if (j.ahoga > 1) { j.ahoga = 0; danarJ({ g: j.arm * 0 + 6 + j.arm }, null, { fijo: 1, causa: 'el mar' }); if (j.vida <= 0) return; } } } if (t === BAJA || t === CIENAGA) v *= .7; if (sob) v *= .45; if (j.lento) v *= .65; v *= 1 - j.lenE; if (cl) v *= .28; if (j.pesca && m > .3) { j.pesca = null; }
-  const px = j.x, py = j.y; let dx = 0, dy = 0; if (m > .12) { const q = v * Math.min(1, m * 1.15) * dt / (hyp(mx, my) || 1); dx = mx * q; dy = my * q; j.quieto = 0; if (!cl && !j.tensa) { j.ang = Math.atan2(my, mx); j.dir = dirDe(j.ang); } if (j.bloq) { const a = apunta(3); j.ang = a; j.dir = dirDe(a); } } else j.quieto += dt;
-  if (j.rueda) { j.rueda.t += dt; const q = 7.6 * (1 - j.rueda.t / .52 * .5) * dt; dx = Math.cos(j.rueda.a) * q; dy = Math.sin(j.rueda.a) * q; if (j.rueda.t > .46) j.rueda = null; }
+  const px = j.x, py = j.y; let dx = 0, dy = 0; if (m > .12) { const q = v * Math.min(1, m * 1.15) * dt / (hyp(mx, my) || 1); dx = mx * q; dy = my * q; j.quieto = 0; tocaNiebla(Math.atan2(my, mx)); if (!cl && !j.tensa) { j.ang = Math.atan2(my, mx); j.dir = dirDe(j.ang); } if (j.bloq) { const a = apunta(3); j.ang = a; j.dir = dirDe(a); } } else j.quieto += dt; { const k = 1 - Math.exp(-(m > .12 ? 16 : 22) * dt); j.ux = lerp(j.ux || 0, dx / dt, k); j.uy = lerp(j.uy || 0, dy / dt, k); dx = Math.abs(j.ux) > .06 ? j.ux * dt : 0; dy = Math.abs(j.uy) > .06 ? j.uy * dt : 0; }
+  if (j.rueda) { j.rueda.t += dt; const q = 7.6 * (1 - j.rueda.t / .52 * .5) * dt; dx = Math.cos(j.rueda.a) * q; dy = Math.sin(j.rueda.a) * q; j.ux = dx / dt; j.uy = dy / dt; if (j.rueda.t > .46) { j.rueda = null; chispa(j.x, j.y, 4, '#b8a88c', { z: 0, v: 1.6 }); } } if (j.gesto && (j.gesto.t += dt) > j.gesto.d) j.gesto = null;
   if (j.kx || j.ky) { dx += j.kx * dt; dy += j.ky * dt; const f = Math.exp(-9 * dt); j.kx *= f; j.ky *= f; if (hyp(j.kx, j.ky) < .1) j.kx = j.ky = 0; } if (dx || dy) mover(j, dx, dy); const an = hyp(j.x - px, j.y - py); j.stats.andado += an; j.mov = an / dt; j.f += an * 2.1; if (an > .001 && Math.floor(j.f) !== Math.floor(j.f - an * 2.1) && !nada) { Son.oir(t === BAJA || t === CIENAGA ? 'agua' : 'paso'); if (j.corre) chispa(j.x, j.y, 1, TXP[t] ? TXP[t][3] : '#aaa', { v: .8, z: 0, vz: 1.4 }); }
   // ataque
   if (cl) { cl.t += dt; if (!cl.hecho && cl.t > cl.d * .38) { cl.hecho = 1; golpea(); } if (cl.t >= cl.d) j.atk = null; } else if (Ent.atk && !(I && I.modo) && !(I && I.sk === 'arco')) atacar(false);
@@ -193,7 +193,7 @@ function apuntaArco() { const j = G.j; if (Ent.apx || Ent.apy) return Math.atan2
 function entorno() {
   // calor, techo, comodidad y estado de descanso: una vez por segundo
   const j = G.j, E = G.w.est, x = Math.floor(j.x), y = Math.floor(j.y); j.techo = enCripta() || !!E.t.get(idx(x, y)) || !!E.t.get(idx(x, y - 1)); let fuego = false; const conf = new Set(); for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const k = idx(x + a, y + b), s = E.b.get(k), p = E.p.get(k); if (s) { const P = PZ[s.id]; if (P.fuego && s.comb > 0 && hyp(a, b) < 3.6) fuego = true; if (P.conf) conf.add(P.id); } if (p && PZ[p.id].conf) conf.add(p.id); }
-  j.junto = fuego; if (j.techo) j.mojado = Math.min(j.mojado, 40); const ll = G.w.clima.t === 'lluvia' || G.w.clima.t === 'tormenta'; if (ll && !j.techo && !enCripta()) j.mojado = Math.max(j.mojado, 90); const b = biomaEn(j.x, j.y), rf = resFrio(); j.helado = b === 4 && !enCripta() && !fuego && !rf && !(j.techo && !esNoche()); j.frio = !j.helado && !fuego && !rf && !j.techo && (esNoche() || j.mojado > 0);
+  j.junto = fuego; if (j.techo) j.mojado = Math.min(j.mojado, 40); const ll = G.w.clima.t === 'lluvia' || G.w.clima.t === 'tormenta'; if (ll && !j.techo && !enCripta()) j.mojado = Math.max(j.mojado, 90); const b = biomaEn(j.x, j.y), rf = resFrio(); j.helado = b === 4 && G.etapa >= 4 && !enCripta() && !fuego && !rf && !(j.techo && !esNoche()); j.frio = !j.helado && !fuego && !rf && !j.techo && (esNoche() || j.mojado > 0);
   const seg = !G.ents.some(e => e.alerta && !e.dom && hyp(e.x - j.x, e.y - j.y) < 14); if (fuego && j.techo && j.quieto > 1.5 && seg) { j.desc = (j.desc || 0) + 1; j.confort = 2 + conf.size + (j.techo ? 1 : 0); if (j.desc === 1) UI.pista('Descansando…'); if (j.desc >= 6) { const d = 300 + j.confort * 60; if (!(j.ef.descansado > d - 3)) { if (!j.ef.descansado) { UI.titular('Descansado', 'Comodidad ' + j.confort + '. Recuperas aguante y vida más rápido por ' + Math.round(d / 60) + ' min.'); Son.oir('logro'); } j.ef.descansado = d; j.stats.descanso = 1; } } } else j.desc = 0;
   if (j.helado && !j.avHel) { j.avHel = 1; UI.titular('Te congelas', 'Busca fuego, un hidromiel contra el frío o una capa de lobo.'); } if (!j.helado) j.avHel = 0; if (lleva('ojoLodo') && b === 4) { let m = null, md = 14; for (let q = -14; q <= 14; q++) for (let p = -14; p <= 14; p++) { const o = objEn(x + p, y + q); if (o && o.t === 'plata' && hyp(p, q) < md) { md = hyp(p, q); m = o; } } if (m) { chispa(m.x, m.y - .5, 5, ['#fff', '#d3ef78'], { l: 1, g: 0, vz: 1.4, v: .6, t: 1.4 }); if (md < 8) { vibrar(md < 4 ? 40 : 15); num(m.x, m.y - 1, '*', '#d3ef78', 1); } } }
 }

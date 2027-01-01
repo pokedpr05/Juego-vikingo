@@ -136,42 +136,45 @@ const memo = (k, f) => _cache[k] || (_cache[k] = f());
 // ---------- Personas ----------
 // dir: 0 abajo, 1 arriba, 2 derecha. f: 0 quieto, 1-4 pasos
 function persona(L, dir, f) {
+  // f: 0 quieto, 1-8 ciclo completo de paso
   return spr(26, 32, p => {
-    const paso = [0, 2, 0, -2, 0][f], bob = f === 1 || f === 3 ? 1 : 0, y = 2 + bob;
+    const fa = (f - 1) / 8 * TAU, sn = f ? Math.sin(fa) : 0, cs = f ? Math.cos(fa) : 0, bob = f && Math.abs(sn) > .6 ? 1 : 0, y = 2 + bob;
     const piel = L.piel || PAL.piel, tun = L.tunica || PAL.cuero, pan = L.pantalon || PAL.barro, bota = L.botas || PAL.maderaO, pelo = L.pelo || PAL.ambar;
     const capa = L.capa;
     if (dir === 2) {
-      if (capa) { p.m(10, 16 + y, 7 - Math.abs(paso) * .5, 25 + y, 3, 3.4, capa, { b: -.1 }); }
-      p.m(12, 22 + y, 12 - paso, 27, 1.9, 1.8, pan, { b: -.2 }); p.r(11 - paso, 27, 4, 2, bota[1]);
-      p.m(13, 22 + y, 13 + paso, 27, 1.9, 1.8, pan); p.r(12 + paso, 27, 4, 2, bota[2]);
+      const a = sn * 3.6, l1 = Math.max(0, cs) * 2.2, l2 = Math.max(0, -cs) * 2.2; // una pierna se apoya mientras la otra avanza en el aire
+      if (capa) { p.m(10, 16 + y, 7 - Math.abs(sn) * 1.6 - (f ? 1 : 0), 25 + y - Math.abs(cs) * (f ? 1.2 : 0), 3, 3.4, capa, { b: -.1 }); }
+      const pierna = (d, l, o, t) => { const rx = 12.5 + d * .5 + l * .7; p.m(12.5, 22 + y, rx, 24.6 - l * .4, 1.9, 1.8, pan, o); p.m(rx, 24.6 - l * .4, 12.5 + d, 27 - l, 1.8, 1.7, pan, o); p.r(Math.round(11.4 + d), Math.round(27 - l), 4, 2, bota[t]); };
+      pierna(-a, l2, { b: -.2 }, 1); p.m(13, 17 + y, 13 + a * .8, 22 + y, 1.5, 1.4, L.pecho || tun, { b: -.2 }); pierna(a, l1, {}, 2);
       p.e(13, 19 + y, 4.6, 5.4, tun); p.r(9, 21 + y, 8, 1, PAL.maderaO[1]); p.p(15, 21 + y, PAL.bronce[3]);
       if (L.pecho) { p.e(13, 17.5 + y, 4.4, 3.8, L.pecho); }
-      p.m(12, 17 + y, 12 + paso * .8, 22 + y, 1.7, 1.5, L.pecho || tun, { b: .08 }); p.r(11 + paso * .8, 22 + y, 2, 2, piel[3]);
+      p.m(12, 17 + y, 12 - a * .8, 22 + y - Math.abs(a) * .25, 1.7, 1.5, L.pecho || tun, { b: .08 }); p.r(Math.round(11 - a * .8), Math.round(22 + y - Math.abs(a) * .25), 2, 2, piel[3]);
       p.e(14, 9 + y, 5.4, 5.2, piel);
       p.r(17, 9 + y, 1, 2, '#1c1a26'); p.p(19, 11 + y, piel[2]);
       if (L.pelo !== null) {
-        p.e(12.2, 5.8 + y, 5.6, 3.4, pelo); p.e(9.6, 10 + y, 2.4, 4.4, pelo, { b: -.08 }); p.r(15, 6 + y, 3, 1, pelo[2]);
+        p.e(12.2, 5.8 + y, 5.6, 3.4, pelo); p.e(9.6 - (f ? .5 : 0), 10 + y - Math.abs(cs) * (f ? .8 : 0), 2.4, 4.4, pelo, { b: -.08 }); p.r(15, 6 + y, 3, 1, pelo[2]);
         if (L.barba) { p.e(16, 14.4 + y, 2.9, 2.6, pelo, { b: .05 }); p.r(17, 12 + y, 2, 1, pelo[1]); }
       }
     } else {
       const at = dir === 1;
       if (capa && !at) { p.r(7, 16 + y, 12, 9, capa[1]); }
       for (const s of [-1, 1]) {
-        const k = paso * s, cx = 13 + s * 2.6, base = 28 - Math.max(0, k);
-        p.m(cx, 22 + y, cx, base - 2, 1.9, 1.8, pan); p.r(Math.round(cx - 2), base - 1, 4, 2, bota[k > 0 ? 3 : 2]);
+        const k = Math.max(0, sn * s) * 3, cx = 13 + s * 2.6, base = 28 - k;
+        p.m(cx, 22 + y, cx - s * k * .2, base - 2, 1.9, 1.8, pan); p.r(Math.round(cx - 2 - s * k * .2), Math.round(base - 1), 4, 2, bota[k > 1 ? 3 : 2]);
       }
-      p.e(13, 19 + y, 5.4, 5.4, tun); p.r(8, 21 + y, 10, 1, PAL.maderaO[1]); if (!at) p.r(12, 21 + y, 2, 1, PAL.bronce[3]);
-      if (L.pecho) { p.e(13, 17.6 + y, 5.3, 4, L.pecho); if (!at) p.r(13, 15 + y, 1, 5, L.pecho[1]); }
-      for (const s of [-1, 1]) { const k = -paso * s * .5; p.m(13 + s * 5.4, 16.5 + y, 13 + s * 6.2, 21 + y + k, 1.7, 1.5, L.pecho || tun, { b: s < 0 ? .1 : -.08 }); p.r(Math.round(12 + s * 6.2), Math.round(21.5 + y + k), 2, 2, piel[3]); }
-      if (capa && at) { p.e(13, 16 + y, 6, 3, capa); p.poli([[7, 16 + y], [19, 16 + y], [20, 26 + y], [6, 26 + y]], (x, yy) => capa[clamp(3 - Math.floor((x - 6) / 5) + ((x + (yy >> 2)) % 5 === 0 ? -1 : 0), 0, 4)]); }
+      const gi = Math.round(sn * .7);
+      p.e(13, 19 + y, 5.4, 5.4, tun); p.r(8, 21 + y, 10, 1, PAL.maderaO[1]); if (!at) p.r(12 + gi, 21 + y, 2, 1, PAL.bronce[3]);
+      if (L.pecho) { p.e(13, 17.6 + y, 5.3, 4, L.pecho); if (!at) p.r(13 + gi, 15 + y, 1, 5, L.pecho[1]); }
+      for (const s of [-1, 1]) { const k = sn * s * 1.8; p.m(13 + s * 5.4, 16.5 + y, 13 + s * (6.2 - Math.abs(k) * .3), 21 + y + k, 1.7, 1.5, L.pecho || tun, { b: s < 0 ? .1 : -.08 }); p.r(Math.round(12 + s * (6.2 - Math.abs(k) * .3)), Math.round(21.5 + y + k), 2, 2, piel[3]); }
+      if (capa && at) { const on = Math.round(sn * 1.2); p.e(13, 16 + y, 6, 3, capa); p.poli([[7, 16 + y], [19, 16 + y], [20 + on, 26 + y - (f ? Math.abs(cs) : 0)], [6 + on, 26 + y - (f ? Math.abs(cs) : 0)]], (x, yy) => capa[clamp(3 - Math.floor((x - 6) / 5) + ((x + on + (yy >> 2)) % 5 === 0 ? -1 : 0), 0, 4)]); }
       p.e(13, 9 + y, 5.8, 5.2, piel);
       if (!at) {
         p.r(10, 9 + y, 1, 2, '#1c1a26'); p.r(15, 9 + y, 1, 2, '#1c1a26'); p.p(13, 11 + y, piel[1]);
         if (L.pelo !== null) {
           p.e(13, 5.6 + y, 6.2, 3.6, pelo); p.r(7, 6 + y, 2, 6, pelo[2]); p.r(17, 6 + y, 2, 6, pelo[1]);
-          if (L.barba) { p.e(13, 14 + y, 4.6, 3.4, pelo, { b: .05 }); p.r(11, 12 + y, 4, 1, pelo[1]); p.r(12, 17 + y, 2, 2, pelo[2]); }
+          if (L.barba) { p.e(13, 14 + y, 4.6, 3.4, pelo, { b: .05 }); p.r(11, 12 + y, 4, 1, pelo[1]); p.r(12 + gi, 17 + y, 2, 2, pelo[2]); }
         }
-      } else if (L.pelo !== null) { p.e(13, 8 + y, 6.3, 5.8, pelo); p.r(12, 12 + y, 2, 5, pelo[2]); p.p(12, 17 + y, PAL.oro[3]); }
+      } else if (L.pelo !== null) { p.e(13, 8 + y, 6.3, 5.8, pelo); p.r(12 + gi, 12 + y, 2, 5, pelo[2]); p.p(12 + gi, 17 + y, PAL.oro[3]); }
     }
     if (L.ojos) { const c = L.ojos; if (dir === 2) p.r(17, 9 + y, 2, 1, c); else if (!dir) { p.r(9, 9 + y, 2, 1, c); p.r(15, 9 + y, 2, 1, c); } }
     if (L.calavera && dir !== 1) { const cx = dir === 2 ? 16 : 13; p.r(cx - (dir ? 1 : 3), 13 + y, dir ? 4 : 6, 1, PAL.hueso[0]); for (let i = 0; i < 3; i++) p.r(9, 16 + i * 2 + y, 8, 1, PAL.hueso[1]); }
@@ -195,16 +198,16 @@ function casco(p, m, tipo, dir, y) {
 function cuadrupedo(o, f) {
   const W = o.w || 34, H = o.h || 26;
   return spr(W, H, p => {
-    const P = o.pal, s = [0, 1, 0, -1][f] * (o.paso || 2.4), b = f % 2 ? 1 : 0, cy = o.cy || H - 13, cx = W / 2 - 1, L = o.largo || 9, A = o.alto || 5, base = H - 2, g = o.pata || 1.6;
+    const P = o.pal, an = f / 8 * TAU, s = Math.sin(an) * (o.paso || 2.4) * 1.25, l1 = f ? Math.max(0, Math.cos(an)) * (o.paso || 2.4) * .6 : 0, l2 = f ? Math.max(0, -Math.cos(an)) * (o.paso || 2.4) * .6 : 0, b = f && Math.abs(Math.sin(an)) < .5 ? Math.max(1, Math.round((o.alto || 5) / 9)) : 0, cab = f ? Math.round(Math.sin(an * 2) * (o.alto || 5) / 9) : 0, cy = o.cy || H - 13, cx = W / 2 - 1, L = o.largo || 9, A = o.alto || 5, base = H - 2, g = o.pata || 1.6;
     const px = L * .68;
-    p.m(cx - px + 1, cy + 2, cx - px + 1 + s, base, g + .5, g, P, { b: -.28 }); p.m(cx + px - 1, cy + 2, cx + px - 1 - s, base, g + .5, g, P, { b: -.28 });
-    if (o.cola) o.cola(p, cx - L, cy - b, P, f);
+    p.m(cx - px + 1, cy + 2, cx - px + 1 + s, base - l1, g + .5, g, P, { b: -.28 }); p.m(cx + px - 1, cy + 2, cx + px - 1 - s, base - l2, g + .5, g, P, { b: -.28 });
+    if (o.cola) o.cola(p, cx - L, cy - b, P, f >> 1);
     p.e(cx, cy - b, L, A, P, { r: o.rug || 0 });
     if (o.panza) p.e(cx - 1, cy + A * .55 - b, L * .7, A * .4, o.panza, { solo: 1 });
-    if (o.lomo) o.lomo(p, cx, cy - b, L, A, f);
-    p.m(cx - px, cy + 2, cx - px - s, base, g + .7, g, P); p.m(cx + px, cy + 2, cx + px + s, base, g + .7, g, P);
-    for (const [q, r] of [[-px, -s], [px, s]]) p.r(Math.round(cx + q + r - g), base - 1, Math.round(g * 2), 2, o.pezuna || P[0]);
-    o.cab(p, cx + L, cy - b, P, f);
+    if (o.lomo) o.lomo(p, cx, cy - b, L, A, f >> 1);
+    p.m(cx - px, cy + 2, cx - px - s, base - l2, g + .7, g, P); p.m(cx + px, cy + 2, cx + px + s, base - l1, g + .7, g, P);
+    for (const [q, r, l] of [[-px, -s, l2], [px, s, l1]]) p.r(Math.round(cx + q + r - g), Math.round(base - 1 - l), Math.round(g * 2), 2, o.pezuna || P[0]);
+    o.cab(p, cx + L, cy - b + cab, P, f >> 1);
   });
 }
 const CUAD = {
@@ -247,18 +250,18 @@ const CUAD = {
 function coloso(o, f) {
   const k = o.k || 1, W = Math.ceil((o.w || 40) * k), H = Math.ceil((o.h || 48) * k);
   return spr(W, H, p => {
-    const P = o.pal, c = W / 2, s = [0, 1, 0, -1][f] * 3 * k, b = f % 2 ? k : 0, base = H - 2, E = (x, y, a, d, q, z) => p.e(c + x * k, base - y * k - b, a * k, d * k, q || P, Object.assign({ r: o.rug || 0 }, z)), M = (x1, y1, x2, y2, a, d, q, z) => p.m(c + x1 * k, base - y1 * k - b, c + x2 * k, base - y2 * k - b, a * k, d * k, q || P, z);
+    const P = o.pal, c = W / 2, an = f / 8 * TAU, s = Math.sin(an) * 3.4 * k, l1 = f ? Math.max(0, Math.cos(an)) * 2.6 * k : 0, l2 = f ? Math.max(0, -Math.cos(an)) * 2.6 * k : 0, b = f && Math.abs(Math.sin(an)) < .5 ? k : 0, base = H - 2, E = (x, y, a, d, q, z) => p.e(c + x * k, base - y * k - b, a * k, d * k, q || P, Object.assign({ r: o.rug || 0 }, z)), M = (x1, y1, x2, y2, a, d, q, z) => p.m(c + x1 * k, base - y1 * k - b, c + x2 * k, base - y2 * k - b, a * k, d * k, q || P, z);
     const lg = o.pierna || 12;
-    if (o.tras) o.tras(p, c, base - b, k, E, M, f);
-    p.m(c - 4 * k, base - lg * k, c - 5 * k + s, base - 2 * k, 3.4 * k, 3 * k, P, { b: -.18 }); p.m(c + 4 * k, base - lg * k, c + 5 * k - s, base - 2 * k, 3.4 * k, 3 * k, P);
-    M(-9, lg + 15, -12 - s / k * .4, lg + 1, 3, 2.7, P, { b: -.15 });
+    if (o.tras) o.tras(p, c, base - b, k, E, M, f >> 1);
+    p.m(c - 4 * k, base - lg * k - b, c - 5 * k + s, base - 2 * k - l1, 3.4 * k, 3 * k, P, { b: -.18 }); p.m(c + 4 * k, base - lg * k - b, c + 5 * k - s, base - 2 * k - l2, 3.4 * k, 3 * k, P);
+    M(-9, lg + 15, -12 - s / k * .6, lg + 1 + Math.abs(s / k) * .4, 3, 2.7, P, { b: -.15 });
     E(0, lg + 9, o.ancho || 9.5, 10.5); if (o.panza) E(1, lg + 6, 6, 6, o.panza, { r: 0 });
     if (o.ropa) { p.e(c, base - (lg - 1) * k - b, 9 * k, 4.6 * k, o.ropa); for (let i = -7; i < 8; i++) p.r(c + i * k, base - (lg - 3) * k - b, Math.ceil(k), (2 + hash(i, 1, 8) * 3) * k, o.ropa[1 + (i & 1)]); }
     E(3, lg + (o.cabY || 21), o.cabR || 6, (o.cabR || 6) * .95);
     if (o.cara) o.cara(p, c + 3 * k, base - (lg + (o.cabY || 21)) * k - b, k, E, M);
-    M(9, lg + 15, 12 + s / k * .4, lg + 1, 3.3, 3, P, { b: .06 });
-    if (o.mano) o.mano(p, c + 12 * k + s * .4, base - lg * k - b, k, M);
-    if (o.extra) o.extra(p, c, base - b, k, E, M, f);
+    M(9, lg + 15, 12 + s / k * .6, lg + 1 + Math.abs(s / k) * .3, 3.3, 3, P, { b: .06 });
+    if (o.mano) o.mano(p, c + 12 * k + s * .6, base - lg * k - b - Math.abs(s) * .3, k, M);
+    if (o.extra) o.extra(p, c, base - b, k, E, M, f >> 1);
   });
 }
 const COL = {
@@ -288,11 +291,11 @@ const COL = {
 // ---------- Criaturas sueltas ----------
 const CRI_SPR = {
   sanguijuela: f => spr(34, 18, p => { for (let i = 9; i >= 0; i--) p.e(4 + i * 2.8, 11 + Math.sin(i * .8 + f * 1.57) * 2.4, 2 + Math.min(i, 9 - i * .3) * .5, 2 + Math.min(i, 5) * .55, ['#1c0f1c', '#35182c', '#58283d', '#7f4150', '#aa6b6b']); p.e(31, 11 + Math.sin(7.2 + f * 1.57) * 2.4, 2, 2.6, PAL.carne); }),
-  avispon: f => spr(26, 22, p => { for (const [s, o] of [[-1, 0], [1, 2]]) p.e(12 + o, f % 2 ? 6 : 10, 5, f % 2 ? 5 : 2.4, ['#8fb0c4', '#b8d2de', '#e2f2f5']); p.e(8, 13, 5.6, 3.6, PAL.ambar); p.r(5, 10, 2, 7, NEGRO); p.r(9, 10, 2, 7, NEGRO); p.e(15, 12, 3.6, 3.2, PAL.maderaO); p.e(19, 12, 2.6, 2.6, PAL.ambar); p.p(20, 11, '#d6381f'); p.l(3, 14, 0, 16, NEGRO); }),
+  avispon: f => spr(26, 22, p => { for (const [s, o] of [[-1, 0], [1, 2]]) p.e(12 + o, (f * 2 | 0) % 2 ? 6 : 10, 5, (f * 2 | 0) % 2 ? 5 : 2.4, ['#8fb0c4', '#b8d2de', '#e2f2f5']); p.e(8, 13, 5.6, 3.6, PAL.ambar); p.r(5, 10, 2, 7, NEGRO); p.r(9, 10, 2, 7, NEGRO); p.e(15, 12, 3.6, 3.2, PAL.maderaO); p.e(19, 12, 2.6, 2.6, PAL.ambar); p.p(20, 11, '#d6381f'); p.l(3, 14, 0, 16, NEGRO); }),
   anima: f => spr(22, 28, p => { p.e(11, 11, 6.5, 7.5, PAL.bruma, { r: .3, s: f + 1 }); for (let i = 0; i < 5; i++) p.l(6 + i * 2.5, 16, 5 + i * 2.5 + Math.sin(f * 1.57 + i) * 2, 21 + hash(i, f, 1) * 5, PAL.bruma[1 + (i % 3)]); p.r(8, 9, 2, 3, '#10303a'); p.r(13, 9, 2, 3, '#10303a'); p.r(10, 14, 3, 2, '#10303a'); }, null),
-  draco: f => spr(48, 38, p => { const a = [-9, -3, 5, -3][f], P = PAL.hielo; p.poli([[22, 18], [30, 17], [16, 17 + a - 5], [4, 19 + a]], P[1]); p.m(10, 25, 2, 30, 2, .8, P); p.e(20, 21, 10.5, 5.4, P); p.m(28, 19, 36, 12, 3.4, 2.4, P); p.e(38, 11, 4.8, 3.6, P); p.m(40, 12, 45, 13, 2, 1.2, P); p.r(40, 9, 2, 2, '#ffd23e'); p.l(35, 8, 31, 4, PAL.hueso[4]); p.poli([[18, 19], [28, 19], [20, 18 + a - 9], [8, 12 + a * 1.4], [12, 17 + a * .6]], (x, y) => P[x > 20 ? 3 : 2]); }),
+  draco: f => spr(48, 38, p => { const a = Math.round(-2 - Math.cos(f * 1.57) * 7), P = PAL.hielo; p.poli([[22, 18], [30, 17], [16, 17 + a - 5], [4, 19 + a]], P[1]); p.m(10, 25, 2, 30, 2, .8, P); p.e(20, 21, 10.5, 5.4, P); p.m(28, 19, 36, 12, 3.4, 2.4, P); p.e(38, 11, 4.8, 3.6, P); p.m(40, 12, 45, 13, 2, 1.2, P); p.r(40, 9, 2, 2, '#ffd23e'); p.l(35, 8, 31, 4, PAL.hueso[4]); p.poli([[18, 19], [28, 19], [20, 18 + a - 9], [8, 12 + a * 1.4], [12, 17 + a * .6]], (x, y) => P[x > 20 ? 3 : 2]); }),
   serpiente: f => spr(64, 40, p => { const P = PAL.verde; for (let k = 0; k < 2; k++) { const X = 12 + k * 18, h = 10 + Math.sin(f * 1.57 + k * 2) * 3; for (let a = 0; a <= 12; a++) { const t = a / 12 * Math.PI; p.e(X + Math.cos(t) * 8, 34 - Math.sin(t) * h, 4 - k * .2, 4, P); } } p.m(46, 34, 49, 16, 4.6, 4, P); p.e(53, 12, 7, 5, P); p.m(55, 14, 62, 15, 3, 2, P); p.r(54, 9, 2, 2, '#ffd23e'); p.poli([[46, 16], [47, 26], [40, 20]], PAL.rojo[3]); p.r(0, 34, 64, 6, 0); for (let y = 34; y < 40; y++) for (let x = 0; x < 64; x++) p.d[y * 64 + x] = 0; }),
-  cuervo: f => spr(18, 16, p => { const P = ['#0e0e16', '#1b1d2b', '#2c3147', '#454e6b', '#6a7796']; p.e(8, 9, 5, 3.4, P); p.e(12, 6, 2.8, 2.6, P); p.r(15, 6, 2, 1, PAL.paja[3]); p.p(13, 5, '#8affe0'); p.poli([[1, 8], [5, 8], [5, 11], [0, 12]], P[1]); if (f % 2) p.poli([[5, 8], [11, 8], [6, 0]], P[2]); p.l(8, 12, 8, 14, PAL.paja[1]); }),
+  cuervo: f => spr(18, 16, p => { const P = ['#0e0e16', '#1b1d2b', '#2c3147', '#454e6b', '#6a7796']; p.e(8, 9, 5, 3.4, P); p.e(12, 6, 2.8, 2.6, P); p.r(15, 6, 2, 1, PAL.paja[3]); p.p(13, 5, '#8affe0'); p.poli([[1, 8], [5, 8], [5, 11], [0, 12]], P[1]); if ((f | 0) % 2) p.poli([[5, 8], [11, 8], [6, 0]], P[2]); p.l(8, 12, 8, 14, PAL.paja[1]); }),
   cria: f => null
 };
 const LOOK = {
@@ -306,7 +309,7 @@ function sprCriatura(tipo, dir, f) {
     if (CUAD[tipo]) return cuadrupedo(CUAD[tipo], f);
     if (COL[tipo]) return coloso(COL[tipo], f);
     if (LOOK[tipo]) return persona(LOOK[tipo], dir, f ? f : 0);
-    return CRI_SPR[tipo](f);
+    return CRI_SPR[tipo](f / 2);
   });
 }
 
@@ -368,6 +371,8 @@ const OBJ_SPR = {
   naufragio: () => spr(70, 40, p => { p.poli([[2, 20], [12, 34], [58, 38], [68, 26], [60, 27], [14, 25]], (x, y) => PAL.maderaO[clamp(3 - (y % 4 === 0 ? 2 : 0) + (x % 13 === 0 ? -1 : 0), 0, 4)]); p.m(3, 20, 1, 8, 2, 1.6, PAL.maderaO); p.m(34, 30, 44, 4, 1.8, 1.2, PAL.maderaO); p.poli([[43, 6], [58, 14], [40, 18]], PAL.lana[2]); for (let i = 0; i < 5; i++) p.m(18 + i * 9, 30, 16 + i * 9, 18 + (i % 2) * 4, 1.4, 1, PAL.maderaO); })
 };
 function sprCofre(w, m, abierto) { return spr(18, 16, p => { p.r(1, 6, 16, 9, w[2]); p.r(1, 14, 16, 1, w[1]); if (abierto) { p.r(1, 1, 16, 4, w[1]); p.r(2, 5, 14, 3, '#0c0a0e'); } else { p.r(1, 2, 16, 5, w[3]); p.r(1, 2, 16, 1, w[4]); p.r(1, 7, 16, 1, w[0]); p.r(7, 6, 4, 4, m[3]); p.p(8, 8, m[0]); } p.r(1, 2, 2, 13, m[1]); p.r(15, 2, 2, 13, m[1]); }); }
+// disolver en píxeles: n de 0 (entero) a 7 (casi nada)
+function disuelto(c, n) { const k = 'd' + n; if (c[k]) return c[k]; const o = lienzo(c.width, c.height), x = o.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), u = new Uint32Array(d.data.buffer); for (let i = 0; i < u.length; i++) if (hash((i % c.width) >> 0, (i / c.width) | 0, 31) * .6 + bayer(i % c.width, (i / c.width) | 0) * .4 < (n + .5) / 8) u[i] = 0; x.putImageData(d, 0, 0); return c[k] = o; }
 const sprObj = (k, v) => memo('o' + k + v, () => OBJ_SPR[k](v));
 
 // ---------- Iconos de objetos 16x16 ----------
