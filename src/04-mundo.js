@@ -116,12 +116,13 @@ function hazObj(w, x, y) { const d = objetoEn(w, x, y); if (!d) return null; con
 const claveCh = (x, y) => (y >> 4) * 64 + (x >> 4);
 function chunk(w, cx, cy) {
   if (cx < 0 || cy < 0 || cx >= W / 16 || cy >= H / 16) return null; const k = cy * 64 + cx; let c = w.chunks.get(k); if (c) { c.uso = G.t; return c; }
-  c = { cx, cy, uso: G.t, objs: new Map(), img: null, esp: null }; for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const o = hazObj(w, cx * 16 + i, cy * 16 + j); if (o) c.objs.set(o.k, o); } w.chunks.set(k, c); return c;
+  c = { cx, cy, uso: G.t, vis: G.t, objs: new Map(), img: null, esp: null }; for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const o = hazObj(w, cx * 16 + i, cy * 16 + j); if (o) c.objs.set(o.k, o); } w.chunks.set(k, c); return c;
 }
 const objEn = (x, y) => { if (!enMapa(x, y)) return null; const c = G.w.chunks.get(claveCh(x, y)); return c ? c.objs.get(idx(x, y)) : null; };
 function cambiaObj(k, t, resp) { const w = G.w, x = k % W, y = Math.floor(k / W); Red.mut(['o', k, t || '', resp || 0]); w.camb.set(k, [t || '', resp ? G.t + resp : 0]); const c = w.chunks.get(claveCh(x, y)); if (c) { const o = hazObj(w, x, y); if (o) c.objs.set(k, o); else c.objs.delete(k); } }
 function cambiaTer(x, y, t) { const w = G.w, k = idx(x, y); Red.mut(['t', x, y, t]); w.ter[k] = t; w.terCamb.set(k, t); for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const c = w.chunks.get(claveCh(x + i, y + j)); if (c) { c.sucio = 1; c.pin = null; } } }
-function limpiaChunks() { const w = G.w; if (w.chunks.size < 46) return; for (const [k, c] of w.chunks) if (G.t - c.uso > 6) w.chunks.delete(k); }
+function brota() { const w = G.w, L = Red.on ? todosJ() : [G.j]; for (const [k, c] of w.camb) { if (!c[1] || G.t <= c[1]) continue; const x = k % W, y = Math.floor(k / W); if (L.some(p => hyp(p.x - x, p.y - y) < 5)) continue; w.camb.delete(k); const h = w.chunks.get(claveCh(x, y)); if (h) { const o = hazObj(w, x, y); if (o) h.objs.set(k, o); else h.objs.delete(k); } } }
+function limpiaChunks() { const w = G.w; let n = 0; for (const c of w.chunks.values()) if (c.img) n++; if (n > 26) for (const c of [...w.chunks.values()].filter(c => c.img && G.t - c.vis > 3).sort((a, b) => a.vis - b.vis)) { sueltaImg(c); if (--n <= 22) break; } if (w.chunks.size < 46) return; for (const [k, c] of w.chunks) if (G.t - c.uso > 6) { if (c.img) sueltaImg(c); w.chunks.delete(k); } }
 
 // ---------- Suelo pintado píxel a píxel ----------
 const TXP = {

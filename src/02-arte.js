@@ -441,10 +441,11 @@ const GL = {}; {
   const src = 'A:69F99,B:E9E9E,C:78887,D:E999E,E:F8E8F,F:F8E88,G:78B97,H:99F99,I:E444E,J:71196,K:9ACA9,L:8888F,M:9FF99,N:9DB99,O:69996,P:E9E88,Q:699A5,R:E9EA9,S:7861E,T:E4444,U:99996,V:99966,W:99FF9,X:99699,Y:AA444,Z:F168F,0:69996,1:4C44E,2:E168F,3:E161E,4:99F11,5:F8E1E,6:78E96,7:F1244,8:69696,9:6971E,+:04E40,-:00E00,!:44404,?:E1604,.:00004,%:91249,/:11248,*:4EA00,Ñ:F09DB';
   for (const g of src.split(',')) { const i = g.indexOf(':'); GL[g.slice(0, i)] = g.slice(i + 1).split('').map(h => parseInt(h, 16)); }
 }
+const _txt = new Map(); // los números de daño cambian siempre: se guardan solo los últimos
 function texto(t, color) {
-  return memo('t' + color + t, () => {
+  const k = color + HD + t, v = _txt.get(k); if (v) return v; if (_txt.size > 160) { let n = 0; for (const q of _txt.keys()) { _txt.delete(q); if (++n > 60) break; } } const c = (() => {
     const s = t.toUpperCase().normalize('NFD').replace(/N\u0303/g, 'Ñ').replace(/[\u0300-\u036f]/g, ''); let w = 2; for (const c of s) w += c === ' ' ? 3 : (GL[c] && GL[c].every(b => !(b & 1)) ? 4 : 5);
     return spr(w, 7, p => { let x = 1; for (const c of s) { const g = GL[c]; if (g) g.forEach((b, j) => { for (let i = 0; i < 4; i++) if (b & (8 >> i)) p.p(x + i, 1 + j, color); }); x += c === ' ' ? 3 : (g && g.every(b => !(b & 1)) ? 4 : 5); } });
-  });
+  })(); _txt.set(k, c); return c;
 }
 const luz = (r, c) => memo('l' + r + c, () => { if (c.length === 4) c = '#' + c[1] + c[1] + c[2] + c[2] + c[3] + c[3]; const k = lienzo(r * 2, r * 2), x = k.getContext('2d'), g = x.createRadialGradient(r, r, 0, r, r, r); g.addColorStop(0, c); g.addColorStop(.35, c + 'aa'); g.addColorStop(.7, c + '38'); g.addColorStop(1, c + '00'); x.fillStyle = g; x.fillRect(0, 0, r * 2, r * 2); return k; });

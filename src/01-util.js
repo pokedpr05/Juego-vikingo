@@ -60,15 +60,18 @@ const Disco = {
     this.mem[k] = v;
     let ok = false;
     try { if (window.Nativo) { window.Nativo.guardar(k, v); ok = true; } } catch (e) { }
-    try { localStorage.setItem('brumafjord.' + k, v); ok = true; } catch (e) { }
+    try { if (ok) localStorage.removeItem('brumafjord.' + k); else { localStorage.setItem('brumafjord.' + k, v); ok = true; } } catch (e) { }
     return ok;
   },
+  copia(k) { try { const N = window.Nativo; return N && N.leerCopia ? N.leerCopia(k) || null : null; } catch (e) { return null; } },
   borrar(k) {
     delete this.mem[k];
     try { if (window.Nativo) window.Nativo.borrar(k); } catch (e) { }
     try { localStorage.removeItem('brumafjord.' + k); } catch (e) { }
   }
 };
+// algo que pasa un rato después, solo si sigues en la misma partida
+const luego = (ms, f) => { const j = yo(), w = G.w; setTimeout(() => { if (G.w === w && yo() === j && G.modo !== 'titulo') f(); }, ms); };
 function vibrar(ms) {
   if (!Ajustes.vibra || (G.j && G.j.rem)) return; if (Pad.vibra(ms)) return;
   try { if (window.Nativo) window.Nativo.vibrar(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { }

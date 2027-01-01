@@ -205,12 +205,27 @@ public class MainActivity extends Activity {
                 o.write(texto.getBytes(StandardCharsets.UTF_8));
                 o.getFD().sync();
             }
+            if (destino.exists()) destino.renameTo(copia(clave));
             if (!temporal.renameTo(destino)) throw new IOException("No se pudo guardar");
+        }
+
+        /** La versión anterior de una partida, por si la última quedó dañada. */
+        private File copia(String clave) {
+            return new File(getFilesDir(), archivo(clave).getName() + ".bak");
         }
 
         @JavascriptInterface
         public synchronized String leer(String clave) {
             File f = archivo(clave);
+            return texto(f.exists() ? f : copia(clave));
+        }
+
+        @JavascriptInterface
+        public synchronized String leerCopia(String clave) {
+            return texto(copia(clave));
+        }
+
+        private String texto(File f) {
             if (!f.exists()) return "";
             try (InputStream i = new FileInputStream(f)) {
                 ByteArrayOutputStream o = new ByteArrayOutputStream();
@@ -226,6 +241,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public synchronized void borrar(String clave) {
             archivo(clave).delete();
+            copia(clave).delete();
         }
 
         // ----- partida por wifi -----
