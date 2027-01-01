@@ -4,6 +4,8 @@ Juego de supervivencia vikinga para teléfono, visto desde arriba y en pixel art
 
 Tiene diez biomas de la mitología nórdica: cinco en Midgard y cinco reinos a los que lleva la Raíz de Yggdrasil (Alfheim, Nidavellir, Niflheim, Helheim y Muspelheim). Cada uno tiene sus enemigos, un minijefe, un jefe y cinco misiones, y se abre al vencer al jefe anterior.
 
+El combate es exigente, al estilo de los juegos souls: esquivas, paradas, críticos, frascos que se rellenan al descansar y jefes con dos fases. Los números de dificultad están en `src/06c-dureza.js`.
+
 ## Instalar en Android
 
 1. Desde el teléfono, abre **Releases** en este repositorio.
