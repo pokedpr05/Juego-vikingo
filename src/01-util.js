@@ -43,7 +43,8 @@ function semillaTexto(t) {
   return h >>> 0;
 }
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + .5) / 16);
-const bayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
+let SIN_TRAMA = 0; // en alta definición las tramas de puntos sobran
+const bayer = (x, y) => SIN_TRAMA ? .47 : BAYER[(y & 3) * 4 + (x & 3)];
 
 function b64Bytes(u8) { let s = ''; for (let i = 0; i < u8.length; i++) s += String.fromCharCode(u8[i]); return btoa(s); }
 function bytesB64(t) { const s = atob(t), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
@@ -72,7 +73,7 @@ function vibrar(ms) {
   if (!Ajustes.vibra) return;
   try { if (window.Nativo) window.Nativo.vibrar(ms); else if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { }
 }
-const Ajustes = Object.assign({ musica: .5, efectos: .8, vibra: true, zoom: 0, zurdo: false }, (() => {
+const Ajustes = Object.assign({ musica: .5, efectos: .8, vibra: true, zoom: 0, zurdo: false, graf: 0, grafA: 3 }, (() => {
   try { return JSON.parse(Disco.leer('ajustes') || '{}'); } catch (e) { return {}; }
 })());
 const guardarAjustes = () => Disco.poner('ajustes', JSON.stringify(Ajustes));

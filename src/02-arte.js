@@ -61,72 +61,92 @@ const PAL = {
 };
 const NEGRO = '#17131c';
 
+// Densidad del arte: cuántos píxeles reales hay por cada píxel lógico (1 clásico, 2 alta, 3 máxima)
+let HD = 2;
+// Las hojas de sprites guardan su tamaño lógico; el dibujo fino vive en .hd y drawImage lo usa solo
+{ const C = CanvasRenderingContext2D.prototype, dr = C.drawImage; C.drawImage = function (i, a, b, c, d, e, f, g, h) { const H = i.hd; if (!H) return dr.apply(this, arguments); const n = arguments.length; if (n === 3) return dr.call(this, H, a, b, i.width, i.height); if (n === 5) return dr.call(this, H, a, b, c, d); const k = H.width / i.width; return dr.call(this, H, a * k, b * k, c * k, d * k, e, f, g, h); }; }
+// rampa continua: entre tono y tono de la paleta hay 8 pasos intermedios
+const _ramp = new WeakMap();
+function rampa(pal) { let r = _ramp.get(pal); if (r) return r; const n = pal.length, P = pal.map(col), N = n * 8; r = new Uint32Array(N); for (let i = 0; i < N; i++) { const f = clamp((i + .5) / 8 - .5, 0, n - 1), a = Math.min(n - 1, Math.floor(f)), b = Math.min(n - 1, a + 1); r[i] = mezcla(P[a], P[b], suave(f - a)); } _ramp.set(pal, r); return r; }
+const _osc = new Map();
+function oscura(c) { let o = _osc.get(c); if (o === undefined) { o = mezcla(mezcla(c, col('#1a1030'), .62), 0xff000000, .3); _osc.set(c, o); } return o; }
+const grano = (c, X, Y) => { const g = ruido(X / 2.3, Y / 2.3, 17) * .6 + hash(X, Y, 18) * .4 - .5; return g > 0 ? mezcla(c, 0xffd0f0ff, g * .2) : mezcla(c, 0xff20101a, -g * .3); };
 class Px {
-  constructor(w, h) { this.w = w; this.h = h; this.d = new Uint32Array(w * h); }
-  p(x, y, c) { x |= 0; y |= 0; if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.d[y * this.w + x] = col(c); return this; }
-  g(x, y) { x |= 0; y |= 0; return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.d[y * this.w + x] : 0; }
+  constructor(w, h, k = HD) { this.k = k; this.lw = w; this.lh = h; this.w = w * k; this.h = h * k; this.d = new Uint32Array(this.w * this.h); }
+  p(x, y, c) { x |= 0; y |= 0; if (x < 0 || y < 0 || x >= this.lw || y >= this.lh) return this; const v = col(c), k = this.k; if (k === 1) { this.d[y * this.w + x] = v; return this; } const i = y * k * this.w + x * k; for (let b = 0; b < k; b++) for (let a = 0; a < k; a++) this.d[i + b * this.w + a] = v; return this; }
+  f(X, Y, v) { if (X >= 0 && Y >= 0 && X < this.w && Y < this.h) this.d[Y * this.w + X] = v; }
+  g(x, y) { x |= 0; y |= 0; return x >= 0 && y >= 0 && x < this.lw && y < this.lh ? this.d[(y * this.k + (this.k >> 1)) * this.w + x * this.k + (this.k >> 1)] : 0; }
   r(x, y, w, h, c) { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.p(x + i, y + j, c); return this; }
+  // recorre los píxeles finos de un rectángulo lógico; fn(x, y) recibe decimales y devuelve color o nada
+  fino(x0, y0, x1, y1, fn) { const k = this.k; for (let Y = Math.max(0, Math.floor(y0 * k)); Y < Math.min(this.h, y1 * k); Y++) for (let X = Math.max(0, Math.floor(x0 * k)); X < Math.min(this.w, x1 * k); X++) { const c = fn((X + .5) / k, (Y + .5) / k); if (c) this.d[Y * this.w + X] = typeof c === 'number' ? c : col(c); } return this; }
   // rectángulo sombreado de izquierda (claro) a derecha (oscuro)
-  rs(x, y, w, h, p) { for (let i = 0; i < w; i++) { const k = i === 0 ? 3 : i >= w - 1 ? 1 : i === w - 2 && w > 4 ? 1 : 2; for (let j = 0; j < h; j++) this.p(x + i, y + j, p[k]); } return this; }
+  rs(x, y, w, h, p) { const R = rampa(p); return this.fino(x, y, x + w, y + h, (a, b) => R[clamp(Math.floor((.74 - (a - x) / w * .5 + (hash(a * 3 | 0, b * .8 | 0, 7) - .5) * .1) * R.length), 0, R.length - 1)]); }
   l(x1, y1, x2, y2, c) {
-    const n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1);
-    for (let i = 0; i <= n; i++) this.p(Math.round(lerp(x1, x2, i / n)), Math.round(lerp(y1, y2, i / n)), c); return this;
+    if (this.k === 1) { const n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1); for (let i = 0; i <= n; i++) this.p(Math.round(lerp(x1, x2, i / n)), Math.round(lerp(y1, y2, i / n)), c); return this; }
+    const k = this.k, v = col(c), ax = (Math.round(x1) + .5) * k, ay = (Math.round(y1) + .5) * k, bx = (Math.round(x2) + .5) * k, by = (Math.round(y2) + .5) * k, dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, R = k * .5;
+    for (let Y = Math.floor(Math.min(ay, by) - R); Y <= Math.max(ay, by) + R; Y++) for (let X = Math.floor(Math.min(ax, bx) - R); X <= Math.max(ax, bx) + R; X++) { const t = clamp(((X + .5 - ax) * dx + (Y + .5 - ay) * dy) / L, 0, 1); if (hyp(X + .5 - ax - dx * t, Y + .5 - ay - dy * t) <= R) this.f(X, Y, v); } return this;
   }
+  // brizna: hoja fina que se afila y se aclara hacia la punta
+  br(x, y, L, c, w, pal) { const k = this.k, R = rampa(pal), N = R.length, n = Math.ceil(L * k * 1.2), b0 = .3 + hash(x * 7 | 0, L * 9 | 0, 3) * .15; for (let i = 0; i <= n; i++) { const t = i / n, X = (x + c * t * t) * k, Y = (y - L * t * (1 - Math.abs(c) * .02 * t)) * k, g = Math.max(1, Math.round(w * (1 - t * .75) * k)), v = R[clamp(Math.floor((b0 + t * .5) * N), 0, N - 1)]; for (let a = 0; a < g; a++) this.f(Math.round(X - g / 2 + a), Math.floor(Y), v); } return this; }
   // elipse con volumen
   e(cx, cy, rx, ry, pal, o = {}) {
-    const n = pal.length, rug = o.r || 0, s = o.s || 1, dt = o.d === undefined ? .22 : o.d;
-    for (let y = Math.floor(cy - ry - 2); y <= cy + ry + 2; y++) for (let x = Math.floor(cx - rx - 2); x <= cx + rx + 2; x++) {
-      const nx = (x + .5 - cx) / rx, ny = (y + .5 - cy) / ry; let q = nx * nx + ny * ny;
-      if (rug) q += (ruido(x / 2.6, y / 2.6, s) - .5) * rug;
+    const k = this.k, RA = rampa(pal), N = RA.length, rug = o.r || 0, s = o.s || 1, dt = k > 1 ? .05 : o.d === undefined ? .22 : o.d;
+    for (let Y = Math.floor((cy - ry - 2) * k); Y <= (cy + ry + 2) * k; Y++) for (let X = Math.floor((cx - rx - 2) * k); X <= (cx + rx + 2) * k; X++) {
+      const x = (X + .5) / k, y = (Y + .5) / k, nx = (x - cx) / rx, ny = (y - cy) / ry; let q = nx * nx + ny * ny; if (q > 1.6) continue;
+      if (rug) q += (ruido(x / 2.6, y / 2.6, s) - .5) * rug + (k > 1 ? (ruido(x / 1.1, y / 1.1, s + 3) - .5) * rug * .35 : 0);
       if (q > 1) continue;
-      if (o.solo && !this.g(x, y)) continue;
+      if (o.solo && !(X >= 0 && Y >= 0 && X < this.w && Y < this.h && this.d[Y * this.w + X])) continue;
       const nz = Math.sqrt(Math.max(0, 1 - q)); let l = -nx * .5 - ny * .66 + nz * .55;
-      if (rug) l += (ruido(x / 1.9, y / 1.9, s + 5) - .5) * rug * 1.6;
-      l = l * .5 + .46 + (bayer(x, y) - .5) * dt + (o.b || 0);
-      this.p(x, y, pal[clamp(Math.floor(l * n), 0, n - 1)]);
+      if (rug) { l += (ruido(x / 1.9, y / 1.9, s + 5) - .5) * rug * 1.5; if (k > 1) l += (ruido(x / .85, y / .85, s + 8) - .5) * rug * 1.1; }
+      l = l * .5 + .46 + (bayer(X, Y) - .5) * dt + (o.b || 0);
+      this.f(X, Y, k === 1 ? col(pal[clamp(Math.floor(l * pal.length), 0, pal.length - 1)]) : RA[clamp(Math.floor(l * N), 0, N - 1)]);
     }
     return this;
   }
   // extremidad: cápsula con volumen
   m(x1, y1, x2, y2, r1, r2, pal, o = {}) {
-    const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy || 1, R = Math.max(r1, r2), n = pal.length;
-    for (let y = Math.floor(Math.min(y1, y2) - R - 1); y <= Math.max(y1, y2) + R + 1; y++) for (let x = Math.floor(Math.min(x1, x2) - R - 1); x <= Math.max(x1, x2) + R + 1; x++) {
-      const t = clamp(((x + .5 - x1) * dx + (y + .5 - y1) * dy) / L, 0, 1), r = lerp(r1, r2, t), ax = x + .5 - x1 - dx * t, ay = y + .5 - y1 - dy * t, q = hyp(ax, ay) / r;
+    const k = this.k, RA = rampa(pal), N = RA.length, dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy || 1, R = Math.max(r1, r2);
+    for (let Y = Math.floor((Math.min(y1, y2) - R - 1) * k); Y <= (Math.max(y1, y2) + R + 1) * k; Y++) for (let X = Math.floor((Math.min(x1, x2) - R - 1) * k); X <= (Math.max(x1, x2) + R + 1) * k; X++) {
+      const x = (X + .5) / k, y = (Y + .5) / k, t = clamp(((x - x1) * dx + (y - y1) * dy) / L, 0, 1), r = lerp(r1, r2, t), ax = x - x1 - dx * t, ay = y - y1 - dy * t, q = hyp(ax, ay) / r;
       if (q > 1) continue;
-      let l = (-ax * .7 - ay * .4) / r * .5 + .5 + (bayer(x, y) - .5) * .2 + (o.b || 0);
-      if (o.t) l += (hash(x, y >> 1, 9) - .5) * o.t;
-      this.p(x, y, pal[clamp(Math.floor(l * n), 0, n - 1)]);
+      let l = (-ax * .7 - ay * .4) / r * .5 + .5 + (bayer(X, Y) - .5) * (k > 1 ? .05 : .2) + (o.b || 0);
+      if (o.t) l += (hash(x * (k > 1 ? 1.5 : 1) | 0, y * .5 | 0, 9) - .5) * o.t + (k > 1 ? (hash(X, Y >> 2, 4) - .5) * o.t * .5 : 0);
+      this.f(X, Y, k === 1 ? col(pal[clamp(Math.floor(l * pal.length), 0, pal.length - 1)]) : RA[clamp(Math.floor(l * N), 0, N - 1)]);
     }
     return this;
   }
   poli(pts, c) {
-    let y0 = 1e9, y1 = -1e9; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
-    for (let y = Math.floor(y0); y <= y1; y++) {
-      const xs = [];
-      for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= y + .5) !== (b[1] <= y + .5)) xs.push(a[0] + (y + .5 - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); }
+    const k = this.k, fn = typeof c === 'function', v0 = fn ? 0 : col(c); let y0 = 1e9, y1 = -1e9; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }
+    SIN_TRAMA = k > 1 ? 1 : 0; for (let Y = Math.floor(y0 * k); Y <= y1 * k; Y++) {
+      const xs = [], y = (Y + .5) / k;
+      for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= y) !== (b[1] <= y)) xs.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0])); }
       xs.sort((a, b) => a - b);
-      for (let i = 0; i + 1 < xs.length; i += 2) for (let x = Math.round(xs[i]); x < Math.round(xs[i + 1]); x++) this.p(x, y, typeof c === 'function' ? c(x, y) : c);
+      for (let i = 0; i + 1 < xs.length; i += 2) for (let X = Math.round(xs[i] * k); X < Math.round(xs[i + 1] * k); X++) { const v = fn ? c(Math.floor(X / k), Math.floor(Y / k)) : v0; if (v) this.f(X, Y, fn ? k > 1 ? grano(col(v), X, Y) : col(v) : v); }
     }
-    return this;
+    SIN_TRAMA = 0; return this;
   }
   borde(c = NEGRO) {
-    const o = this.d.slice(), w = this.w, h = this.h, k = col(c);
+    const o = this.d.slice(), w = this.w, h = this.h, k = this.k, n = col(c), fijo = c !== NEGRO || k === 1;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = y * w + x; if (o[i]) continue;
-      if ((x && o[i - 1]) || (x < w - 1 && o[i + 1]) || (y && o[i - w]) || (y < h - 1 && o[i + w])) this.d[i] = k;
+      const i = y * w + x; if (o[i]) continue; const v = (y < h - 1 && o[i + w]) || (y && o[i - w]) || (x && o[i - 1]) || (x < w - 1 && o[i + 1]); if (v) this.d[i] = fijo ? n : oscura(v);
+    }
+    if (k > 1 && !fijo) { // luz de canto arriba a la izquierda y sombra de contacto abajo
+      const A = this.d; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x, v = o[i]; if (!v) continue; const ar = y ? o[i - w] : 0, iz = x ? o[i - 1] : 0, ab = y < h - 1 ? o[i + w] : 0, de = x < w - 1 ? o[i + 1] : 0; if (!ar || !iz) A[i] = mezcla(v, 0xffd8f0ff, ar ? .1 : .2); else if (!ab || !de) A[i] = mezcla(v, 0xff301828, .22); }
     }
     return this;
   }
   espejo() { for (let y = 0; y < this.h; y++) { const f = this.d.subarray(y * this.w, (y + 1) * this.w); f.reverse(); } return this; }
   lienzo() {
     const c = lienzo(this.w, this.h), x = c.getContext('2d'), im = x.createImageData(this.w, this.h);
-    new Uint32Array(im.data.buffer).set(this.d); x.putImageData(im, 0, 0); return c;
+    new Uint32Array(im.data.buffer).set(this.d); x.putImageData(im, 0, 0); if (this.k === 1) return c; const o = lienzo(this.lw, this.lh); o.hd = c; return o;
   }
 }
 function lienzo(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+// lienzo lógico con hoja fina detrás; devuelve [lienzo, contexto ya escalado]
+function lienzoHD(w, h) { const c = lienzo(w, h); if (HD === 1) return [c, c.getContext('2d')]; c.hd = lienzo(w * HD, h * HD); const x = c.hd.getContext('2d'); x.scale(HD, HD); return [c, x]; }
 function spr(w, h, f, borde = NEGRO) { const p = new Px(w, h); f(p); if (borde) p.borde(borde); return p.lienzo(); }
 function silueta(c, color) {
-  const k = 's' + color; if (c[k]) return c[k];
+  const k = 's' + color; if (c[k]) return c[k]; if (c.hd) { const o = lienzo(c.width, c.height); o.hd = silueta(c.hd, color); return c[k] = o; }
   const o = lienzo(c.width, c.height), x = o.getContext('2d'); x.drawImage(c, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, o.width, o.height);
   return c[k] = o;
 }
@@ -135,6 +155,13 @@ const memo = (k, f) => _cache[k] || (_cache[k] = f());
 
 // ---------- Personas ----------
 // dir: 0 abajo, 1 arriba, 2 derecha. f: 0 quieto, 1-4 pasos
+const OJO = ['#cfd6dc', '#ffffff'], PUPILA = ['#141220', '#2a2740'];
+// mechones finos que siguen la curva del cráneo
+function mechones(p, cx, cy, rx, ry, pal, d) { for (let i = 0; i < 9; i++) { const t = i / 8 * 2 - 1, x = cx + t * rx * .92, a = d === 1 ? -.5 : 0; p.m(cx + t * rx * .25 + a * 2, cy - ry * .82, x + a, cy + ry * (d === 2 ? .75 : .55) * Math.sqrt(1 - t * t * .8), .22, .3, pal, { b: i % 2 ? .2 : -.24 }); } }
+// ribetes, pliegues y vendas
+function ropaFina(p, cx, y, rx, tun, d) { if (p.k === 1) return; for (const q of [-.55, .05, .6]) p.m(cx + q * rx, 22.2 + y, cx + q * rx * 1.15, 24 + y, .28, .32, tun, { b: -.28 }); p.fino(cx - rx, 23.2 + y, cx + rx, 24.3 + y, (a, b) => p.g(a, b) ? (((a * 2.2 | 0) + (b * 2 | 0)) % 3 ? PAL.oro[2] : PAL.maderaO[2]) : 0); if (d === 0) { p.m(cx - 2.2, 14.6 + y, cx, 17.4 + y, .4, .35, PAL.oro, { b: -.1 }); p.m(cx + 2.2, 14.6 + y, cx, 17.4 + y, .4, .35, PAL.oro, { b: -.1 }); } }
+// placas y remaches
+function mallaFina(p, cx, cy, rx, ry, m) { if (p.k === 1) return; const R = rampa(m), N = R.length; p.fino(cx - rx, cy - ry, cx + rx, cy + ry, (a, b) => { const u = (a - cx) / rx, v = (b - cy) / ry; if (u * u + v * v > .86) return 0; const fi = Math.floor(b / 1.2), q = ((a + (fi & 1) * .7) % 1.4) / 1.4 - .5, w = b / 1.2 % 1; return R[clamp(Math.floor((.6 - u * .22 - v * .2 + (w < .3 ? .16 : w > .72 ? -.2 : 0) - Math.abs(q) * .24) * N), 0, N - 1)]; }); p.m(cx - rx * .9, cy + ry * .78, cx + rx * .9, cy + ry * .78, .45, .45, m, { b: .18 }); }
 function persona(L, dir, f) {
   // f: 0 quieto, 1-8 ciclo completo de paso
   return spr(26, 32, p => {
@@ -143,17 +170,17 @@ function persona(L, dir, f) {
     const capa = L.capa;
     if (dir === 2) {
       const a = sn * 3.6, l1 = Math.max(0, cs) * 2.2, l2 = Math.max(0, -cs) * 2.2; // una pierna se apoya mientras la otra avanza en el aire
-      if (capa) { p.m(10, 16 + y, 7 - Math.abs(sn) * 1.6 - (f ? 1 : 0), 25 + y - Math.abs(cs) * (f ? 1.2 : 0), 3, 3.4, capa, { b: -.1 }); }
+      if (capa) { p.m(10, 16 + y, 7 - Math.abs(sn) * 1.6 - (f ? 1 : 0), 25 + y - Math.abs(cs) * (f ? 1.2 : 0), 3, 3.4, capa, { b: -.1 }); if (p.k > 1) { const ex = 7 - Math.abs(sn) * 1.6 - (f ? 1 : 0), ey = 25 + y - Math.abs(cs) * (f ? 1.2 : 0); for (let i = -1; i < 2; i++) p.m(10 + i * 1.1, 16 + y, ex + i * 1.9, ey + 1, .35, .5, capa, { b: i ? .2 : -.3 }); } }
       const pierna = (d, l, o, t) => { const rx = 12.5 + d * .5 + l * .7; p.m(12.5, 22 + y, rx, 24.6 - l * .4, 1.9, 1.8, pan, o); p.m(rx, 24.6 - l * .4, 12.5 + d, 27 - l, 1.8, 1.7, pan, o); p.r(Math.round(11.4 + d), Math.round(27 - l), 4, 2, bota[t]); };
       pierna(-a, l2, { b: -.2 }, 1); p.m(13, 17 + y, 13 + a * .8, 22 + y, 1.5, 1.4, L.pecho || tun, { b: -.2 }); pierna(a, l1, {}, 2);
-      p.e(13, 19 + y, 4.6, 5.4, tun); p.r(9, 21 + y, 8, 1, PAL.maderaO[1]); p.p(15, 21 + y, PAL.bronce[3]);
-      if (L.pecho) { p.e(13, 17.5 + y, 4.4, 3.8, L.pecho); }
-      p.m(12, 17 + y, 12 - a * .8, 22 + y - Math.abs(a) * .25, 1.7, 1.5, L.pecho || tun, { b: .08 }); p.r(Math.round(11 - a * .8), Math.round(22 + y - Math.abs(a) * .25), 2, 2, piel[3]);
+      p.e(13, 19 + y, 4.6, 5.4, tun); ropaFina(p, 13, y, 4.3, tun, 1); p.r(9, 21 + y, 8, 1, PAL.maderaO[1]); p.p(15, 21 + y, PAL.bronce[3]);
+      if (L.pecho) { p.e(13, 17.5 + y, 4.4, 3.8, L.pecho); mallaFina(p, 13, 17.5 + y, 4.2, 3.5, L.pecho); }
+      p.m(12, 17 + y, 12 - a * .8, 22 + y - Math.abs(a) * .25, 1.7, 1.5, L.pecho || tun, { b: .08 }); if (L.pecho) p.e(12.4, 15.8 + y, 2.5, 2, L.pecho, { b: .1 }); p.r(Math.round(11 - a * .8), Math.round(22 + y - Math.abs(a) * .25), 2, 2, piel[3]);
       p.e(14, 9 + y, 5.4, 5.2, piel);
-      p.r(17, 9 + y, 1, 2, '#1c1a26'); p.p(19, 11 + y, piel[2]);
+      if (p.k > 1) { p.e(17.3, 10 + y, 1, 1.15, OJO); p.e(17.7, 10.1 + y, .6, .9, PUPILA); p.m(16.2, 8.4 + y, 18.6, 8.6 + y, .35, .3, L.pelo || piel, { b: -.3 }); p.e(19.3, 11.2 + y, .9, .8, piel); } else { p.r(17, 9 + y, 1, 2, '#1c1a26'); p.p(19, 11 + y, piel[2]); }
       if (L.pelo !== null) {
-        p.e(12.2, 5.8 + y, 5.6, 3.4, pelo); p.e(9.6 - (f ? .5 : 0), 10 + y - Math.abs(cs) * (f ? .8 : 0), 2.4, 4.4, pelo, { b: -.08 }); p.r(15, 6 + y, 3, 1, pelo[2]);
-        if (L.barba) { p.e(16, 14.4 + y, 2.9, 2.6, pelo, { b: .05 }); p.r(17, 12 + y, 2, 1, pelo[1]); }
+        p.e(12.2, 5.8 + y, 5.6, 3.4, pelo); p.e(9.6 - (f ? .5 : 0), 10 + y - Math.abs(cs) * (f ? .8 : 0), 2.4, 4.4, pelo, { b: -.08 }); if (p.k > 1) { p.m(14.5, 5.6 + y, 17.6, 7 + y, 1.5, .8, pelo, { b: .05 }); mechones(p, 12.2, 5.8 + y, 5.4, 3.3, pelo, 1); const q = Math.abs(cs) * (f ? .8 : 0); for (let i = 0; i < 3; i++) p.m(8.6 + i * .9, 8 + y, 8.2 + i * .8 - (f ? .6 : 0), 13.4 + y - q, .3, .2, pelo, { b: i % 2 ? .25 : -.25 }); } else p.r(15, 6 + y, 3, 1, pelo[2]);
+        if (L.barba) { p.e(16, 14.4 + y, 2.9, 2.6, pelo, { b: .05 }); if (p.k > 1) { p.m(17, 15.6 + y, 17.2 - (f ? .6 : 0), 19 + y, 1, .55, pelo); p.e(17.1 - (f ? .5 : 0), 18 + y, .75, .55, PAL.oro); for (let i = 0; i < 4; i++) p.m(14.6 + i, 13 + y, 14.9 + i * .8, 16.2 + y, .25, .15, pelo, { b: i % 2 ? .22 : -.25 }); p.m(16.4, 12.3 + y, 19, 12.5 + y, .5, .3, pelo, { b: -.12 }); } else p.r(17, 12 + y, 2, 1, pelo[1]); }
       }
     } else {
       const at = dir === 1;
@@ -163,18 +190,18 @@ function persona(L, dir, f) {
         p.m(cx, 22 + y, cx - s * k * .2, base - 2, 1.9, 1.8, pan); p.r(Math.round(cx - 2 - s * k * .2), Math.round(base - 1), 4, 2, bota[k > 1 ? 3 : 2]);
       }
       const gi = Math.round(sn * .7);
-      p.e(13, 19 + y, 5.4, 5.4, tun); p.r(8, 21 + y, 10, 1, PAL.maderaO[1]); if (!at) p.r(12 + gi, 21 + y, 2, 1, PAL.bronce[3]);
-      if (L.pecho) { p.e(13, 17.6 + y, 5.3, 4, L.pecho); if (!at) p.r(13 + gi, 15 + y, 1, 5, L.pecho[1]); }
-      for (const s of [-1, 1]) { const k = sn * s * 1.8; p.m(13 + s * 5.4, 16.5 + y, 13 + s * (6.2 - Math.abs(k) * .3), 21 + y + k, 1.7, 1.5, L.pecho || tun, { b: s < 0 ? .1 : -.08 }); p.r(Math.round(12 + s * (6.2 - Math.abs(k) * .3)), Math.round(21.5 + y + k), 2, 2, piel[3]); }
+      p.e(13, 19 + y, 5.4, 5.4, tun); ropaFina(p, 13, y, 5.1, tun, at ? 2 : 0); p.r(8, 21 + y, 10, 1, PAL.maderaO[1]); if (!at) p.r(12 + gi, 21 + y, 2, 1, PAL.bronce[3]);
+      if (L.pecho) { p.e(13, 17.6 + y, 5.3, 4, L.pecho); mallaFina(p, 13, 17.6 + y, 5.1, 3.7, L.pecho); if (!at) p.r(13 + gi, 15 + y, 1, 5, L.pecho[1]); }
+      for (const s of [-1, 1]) { const k = sn * s * 1.8; p.m(13 + s * 5.4, 16.5 + y, 13 + s * (6.2 - Math.abs(k) * .3), 21 + y + k, 1.7, 1.5, L.pecho || tun, { b: s < 0 ? .1 : -.08 }); if (L.pecho) p.e(13 + s * 5, 15.9 + y, 2.5, 1.9, L.pecho, { b: s < 0 ? .12 : 0 }); p.r(Math.round(12 + s * (6.2 - Math.abs(k) * .3)), Math.round(21.5 + y + k), 2, 2, piel[3]); }
       if (capa && at) { const on = Math.round(sn * 1.2); p.e(13, 16 + y, 6, 3, capa); p.poli([[7, 16 + y], [19, 16 + y], [20 + on, 26 + y - (f ? Math.abs(cs) : 0)], [6 + on, 26 + y - (f ? Math.abs(cs) : 0)]], (x, yy) => capa[clamp(3 - Math.floor((x - 6) / 5) + ((x + on + (yy >> 2)) % 5 === 0 ? -1 : 0), 0, 4)]); }
       p.e(13, 9 + y, 5.8, 5.2, piel);
       if (!at) {
-        p.r(10, 9 + y, 1, 2, '#1c1a26'); p.r(15, 9 + y, 1, 2, '#1c1a26'); p.p(13, 11 + y, piel[1]);
+        if (p.k > 1) { for (const q of [-1, 1]) { p.e(13 + q * 2.6, 10 + y, 1.15, 1.2, OJO); p.e(13 + q * 2.45, 10.15 + y, .7, .95, PUPILA); p.m(13 + q * 1.4, 8.7 + y, 13 + q * 3.8, 8.3 + y, .4, .3, L.pelo || piel, { b: -.3 }); } p.e(13, 11.3 + y, .95, .9, piel, { b: .06 }); p.e(9, 11.6 + y, 1, .6, PAL.carne, { b: .25 }); p.e(17, 11.6 + y, 1, .6, PAL.carne, { b: .15 }); } else { p.r(10, 9 + y, 1, 2, '#1c1a26'); p.r(15, 9 + y, 1, 2, '#1c1a26'); p.p(13, 11 + y, piel[1]); }
         if (L.pelo !== null) {
-          p.e(13, 5.6 + y, 6.2, 3.6, pelo); p.r(7, 6 + y, 2, 6, pelo[2]); p.r(17, 6 + y, 2, 6, pelo[1]);
-          if (L.barba) { p.e(13, 14 + y, 4.6, 3.4, pelo, { b: .05 }); p.r(11, 12 + y, 4, 1, pelo[1]); p.r(12 + gi, 17 + y, 2, 2, pelo[2]); }
+          p.e(13, 5.6 + y, 6.2, 3.6, pelo); if (p.k > 1) { p.m(8, 6.5 + y, 7.7, 12.4 + y, 1.1, .8, pelo); p.m(18, 6.5 + y, 18.3, 12.4 + y, 1.1, .8, pelo, { b: -.15 }); mechones(p, 13, 5.6 + y, 6, 3.5, pelo, 0); } else p.r(7, 6 + y, 2, 6, pelo[2]).r(17, 6 + y, 2, 6, pelo[1]);
+          if (L.barba) { p.e(13, 14 + y, 4.6, 3.4, pelo, { b: .05 }); if (p.k > 1) { for (let i = 0; i < 7; i++) p.m(9.8 + i * 1.07, 13 + y, 10.6 + i * .8, 16.6 + y - Math.abs(i - 3) * .3, .25, .15, pelo, { b: i % 2 ? .22 : -.24 }); p.m(11, 12.5 + y, 15, 12.5 + y, .6, .6, pelo, { b: -.1 }); p.m(12.2, 13.5 + y, 13.8, 13.5 + y, .35, .35, PAL.carne, { b: -.3 }); for (const q of [-1, 1]) { p.m(13 + q * 1.5, 16 + y, 13 + q * 1.7 + gi * .5, 19.6 + y, .95, .5, pelo, { b: q < 0 ? .08 : -.05 }); p.e(13 + q * 1.65 + gi * .4, 18.4 + y, .8, .6, PAL.oro); } } else { p.r(11, 12 + y, 4, 1, pelo[1]); p.r(12 + gi, 17 + y, 2, 2, pelo[2]); } }
         }
-      } else if (L.pelo !== null) { p.e(13, 8 + y, 6.3, 5.8, pelo); p.r(12 + gi, 12 + y, 2, 5, pelo[2]); p.p(12 + gi, 17 + y, PAL.oro[3]); }
+      } else if (L.pelo !== null) { p.e(13, 8 + y, 6.3, 5.8, pelo); if (p.k > 1) { mechones(p, 13, 8 + y, 6, 5.6, pelo, 2); for (let i = 0; i < 4; i++) p.e(13 + gi * i * .3, 13 + y + i * 1.5, 1.35 - i * .12, 1.05, pelo, { b: i % 2 ? .08 : -.06 }); } else p.r(12 + gi, 12 + y, 2, 5, pelo[2]); p.p(12 + gi, 17 + y, PAL.oro[3]); }
     }
     if (L.orejas && dir !== 1) { if (dir === 2) p.poli([[11, 9 + y], [13, 11 + y], [7, 6 + y]], piel[3]); else { p.poli([[7, 9 + y], [8, 12 + y], [3, 7 + y]], piel[3]); p.poli([[18, 9 + y], [18, 12 + y], [23, 7 + y]], piel[2]); } }
     if (L.ojos) { const c = L.ojos; if (dir === 2) p.r(17, 9 + y, 2, 1, c); else if (!dir) { p.r(9, 9 + y, 2, 1, c); p.r(15, 9 + y, 2, 1, c); } }
@@ -190,9 +217,9 @@ function casco(p, m, tipo, dir, y) {
     p.e(cx, 5.8 + y, 6.6, 4.4, m); for (const s of dir === 2 ? [-.5] : [-1, 1]) p.poli([[cx + s * 4 - 2, 3 + y], [cx + s * 4 + 2, 3 + y], [cx + s * 5, -1 + y]], m[2]);
     p.r(8, 8 + y, dir === 2 ? 11 : 10, 1, m[4]); return;
   }
-  p.e(cx, 5.6 + y, 6.2, 4.4, m); p.r(7, 7 + y, dir === 2 ? 13 : 12, 2, m[1]); for (let i = 0; i < 4; i++) p.p(8 + i * 3, 7 + y, m[4]);
+  p.e(cx, 5.6 + y, 6.2, 4.4, m); if (p.k > 1) { p.m(7.4, 8 + y, dir === 2 ? 19.4 : 18.6, 8 + y, 1.05, 1.05, m, { b: -.18 }); for (let i = 0; i < 6; i++) p.e(8 + i * 2.05, 8 + y, .42, .42, PAL.oro); for (const q of [-.55, .55]) p.m(cx + q * 2, 1.9 + y, cx + q * 8, 6.8 + y, .28, .28, m, { b: q < 0 ? .25 : -.3 }); } else { p.r(7, 7 + y, dir === 2 ? 13 : 12, 2, m[1]); for (let i = 0; i < 4; i++) p.p(8 + i * 3, 7 + y, m[4]); }
   if (dir === 0) p.r(12, 8 + y, 2, 4, m[2]); if (dir === 2) p.r(18, 8 + y, 1, 3, m[2]);
-  p.r(cx, 1 + y, 1, 5, m[4]);
+  p.r(cx, 1 + y, 1, 5, m[4]); if (tipo === 'cuernos' && p.k > 1) { for (const s of dir === 2 ? [-.3] : [-1, 1]) { const X = cx + s * 5.6; p.m(X, 6.4 + y, X + s * 2.6, 4.6 + y, 1.25, 1, PAL.hueso); p.m(X + s * 2.6, 4.6 + y, X + s * 3, .6 + y, 1, .35, PAL.hueso, { b: .08 }); p.e(X, 6.4 + y, 1.1, 1.2, PAL.oro); } return; }
   if (tipo === 'cuernos') for (const s of dir === 2 ? [0] : [-1, 1]) { const X = cx + s * 6; p.l(X, 6 + y, X + s * 2, 4 + y, PAL.hueso[3]); p.l(X + s * 2, 4 + y, X + s * 2, 1 + y, PAL.hueso[4]); p.l(X + s, 5 + y, X + s, 3 + y, PAL.hueso[2]); }
 }
 // ---------- Cuadrúpedos ----------
@@ -215,7 +242,7 @@ function cuadrupedo(o, f, ps = 0) {
 const CUAD = {
   jabali: {
     boca: [6, 5, 2], pal: PAL.jabali, w: 34, h: 25, largo: 9.5, alto: 6, cola: (p, x, y) => p.l(x, y - 2, x - 3, y - 4, PAL.jabali[3]),
-    lomo: (p, x, y, L, A) => { for (let i = -8; i < 7; i++) p.r(x + i, y - A - (hash(i, 3, 1) > .4 ? 2 : 1), 1, 3, PAL.jabali[i % 3 ? 0 : 1]); },
+    lomo: (p, x, y, L, A) => { for (let i = -8; i < 8; i += .55) { const t = y - A * Math.sqrt(1 - (i / 9.6) ** 2) + 1.4; p.br(x + i, t, 3 + hash(i * 9 | 0, 3, 1) * 1.8 * (1 - Math.abs(i) / 14), -1.3, 1, ['#170d0c', '#2b1a17', '#46291f', '#6b4332']); } },
     cab: (p, x, y, P) => { p.e(x, y + 1, 5.4, 4.6, P); p.e(x + 4.5, y + 3, 2.8, 2.3, PAL.carne, { b: -.1 }); p.poli([[x - 3, y - 3], [x, y - 3], [x - 3, y - 7]], P[1]); p.l(x + 3, y + 4, x + 5, y, PAL.hueso[4]); p.p(x + 4, y + 4, PAL.hueso[3]); p.p(x + 1, y - 1, '#ffd0a0'); }
   },
   ciervo: {
@@ -317,20 +344,13 @@ function sprCriatura(tipo, dir, f, ps = 0) {
 }
 
 // ---------- Árboles, rocas y plantas ----------
+function conifera(p, cx, yb0, n, paso, w0, dw, h, pal, s, nev) { // ramas en capas, con agujas
+  const R = rampa(pal), N = rampa(PAL.nieve); for (let t = 0; t < n; t++) { const yb = yb0 - t * paso, w = w0 - t * dw; p.fino(cx - w - 2, yb - h, cx + w + 2, yb + 3, (x, y) => { const q = (y - yb + h) / h, W = w * q + 1, d = x - cx, a = Math.abs(d); const pu = (hash(x * 1.1 | 0, t, s) * .6 + ruido(x / 1.6, t * 3, s + 2) * .6) * 6.5 * q; if (q < 0 || a > W * (1 - ruido(y / 1.3, t + s, 6) * .16) || y > yb + 1.5 - pu - a / w * 1.5) return; const ag = ruido(d * .9 + y * .55 * Math.sign(d), y * .5 - a * .3, s + t); let l = .55 - d / w * .34 - q * .34 + (ag - .5) * .5 + (hash(x * 2 | 0, y * 2 | 0, s) - .5) * .1; if (y > yb - pu - a / w * 1.5) l -= .12; if (nev && ag + (1 - q) * .55 - d / w * .2 > .74) return N[clamp(Math.floor((l + .35) * N.length), 8, N.length - 1)]; return R[clamp(Math.floor(l * R.length), 0, R.length - 1)]; }); } }
 const ARB = {
   haya: s => spr(46, 60, p => { const L = PAL.hoja; p.m(23, 58, 22, 30, 3.2, 2.2, PAL.abedul, { t: .4 }); p.m(20, 57, 17, 59, 1.6, 1, PAL.abedul); for (let i = 0; i < 6; i++) p.r(21 + hash(i, s, 1) * 3, 34 + i * 4, 2, 1, PAL.abedul[0]); p.e(23, 32, 13, 9, L, { r: .5, s, b: -.12 }); p.e(13, 24, 11, 10, L, { r: .6, s: s + 1, b: -.04 }); p.e(33, 23, 11, 10, L, { r: .6, s: s + 2, b: -.06 }); p.e(23, 14, 14, 12, L, { r: .6, s: s + 3, b: .03 }); }),
   roble: s => spr(66, 72, p => { const L = PAL.hoja; p.m(33, 70, 33, 38, 5.4, 4, PAL.corteza, { t: .5 }); p.m(29, 69, 24, 71, 2.4, 1, PAL.corteza); p.m(37, 69, 42, 71, 2.4, 1, PAL.corteza); p.m(33, 46, 20, 36, 2.6, 1.8, PAL.corteza); p.e(33, 40, 21, 11, L, { r: .5, s, b: -.14 }); p.e(16, 30, 15, 13, L, { r: .6, s: s + 1, b: -.05 }); p.e(50, 30, 15, 13, L, { r: .6, s: s + 2, b: -.08 }); p.e(27, 17, 17, 15, L, { r: .6, s: s + 3, b: .03 }); p.e(43, 18, 15, 13, L, { r: .6, s: s + 4 }); }),
-  pino: (s, nev) => spr(42, 70, p => {
-    p.m(21, 68, 21, 46, 2.8, 2.2, PAL.corteza, { t: .5 });
-    const P = PAL.pino; for (let t = 0; t < 5; t++) {
-      const yb = 58 - t * 11, w = 18 - t * 2.9, h = 20;
-      for (let y = 0; y < h; y++) { const q = y / h, W = w * q + 1; for (let x = -Math.ceil(W); x <= W; x++) { const j = hash(x, t, s) * 5 * q; if (y > h - 1 - j && Math.abs(x) < W) continue; let l = .5 - x / w * .42 - q * .34 + (bayer(x + 50, y) - .5) * .3 + (hash(x, y >> 1, s + t) - .5) * .22; if (nev && (q < .45 || hash(x, y, s) > .72) && x < W * .5) p.p(21 + x, yb - h + y, PAL.nieve[clamp(Math.floor(l * 5 + 1.4), 0, 4)]); else p.p(21 + x, yb - h + y, P[clamp(Math.floor(l * 5), 0, 4)]); } }
-    }
-  }),
-  abeto: s => spr(54, 92, p => {
-    p.m(27, 90, 27, 60, 4.6, 3.2, PAL.corteza, { t: .5 }); p.m(23, 89, 19, 91, 2, 1, PAL.corteza);
-    const P = PAL.hojaO; for (let t = 0; t < 6; t++) { const yb = 76 - t * 13, w = 24 - t * 3.4, h = 25; for (let y = 0; y < h; y++) { const q = y / h, W = w * q + 1; for (let x = -Math.ceil(W); x <= W; x++) { const j = hash(x, t, s) * 7 * q; if (y > h - 1 - j) continue; const l = .5 - x / w * .42 - q * .36 + (bayer(x + 50, y) - .5) * .3 + (hash(x, y >> 1, s + t) - .5) * .24; p.p(27 + x, yb - h + y, P[clamp(Math.floor(l * 5), 0, 4)]); } } }
-  }),
+  pino: (s, nev) => spr(42, 70, p => { p.m(21, 68, 21, 46, 2.8, 2.2, PAL.corteza, { t: .5 }); conifera(p, 21, 58, 5, 11, 18, 2.9, 20, PAL.pino, s, nev); }),
+  abeto: s => spr(54, 92, p => { p.m(27, 90, 27, 60, 4.6, 3.2, PAL.corteza, { t: .5 }); p.m(23, 89, 19, 91, 2, 1, PAL.corteza); conifera(p, 27, 76, 6, 13, 24, 3.4, 25, PAL.hojaO, s, 0); }),
   ancestral: s => spr(64, 86, p => {
     const P = PAL.pantano; for (const [x, w] of [[14, 2.4], [22, 3], [40, 3], [50, 2.4]]) p.m(32 + (x - 32) * .3, 68, x, 84, 4, w * .6, P); p.m(32, 80, 30, 36, 8, 5, P, { t: .4 }); p.m(31, 44, 12, 26, 3.6, 1.4, P); p.m(31, 40, 52, 22, 3.6, 1.4, P); p.m(30, 38, 32, 12, 3.4, 1.2, P); p.e(29, 58, 3, 5, ['#08090a', '#101210', '#1a1d17']);
     const H = ['#1a2a1c', '#2b3f25', '#435a30', '#62783d', '#87994f']; p.e(13, 22, 12, 7, H, { r: .7, s }); p.e(51, 18, 12, 7, H, { r: .7, s: s + 1 }); p.e(32, 11, 15, 9, H, { r: .7, s: s + 2, b: .04 });
@@ -338,7 +358,7 @@ const ARB = {
   }),
   abedulO: s => spr(46, 64, p => { const L = PAL.hojaA; p.m(23, 62, 24, 28, 2.8, 1.8, PAL.abedul, { t: .4 }); for (let i = 0; i < 7; i++) p.r(21 + hash(i, s, 1) * 3, 32 + i * 4, 3, 1, PAL.abedul[0]); p.e(23, 34, 11, 8, L, { r: .6, s, b: -.12 }); p.e(14, 25, 10, 9, L, { r: .7, s: s + 1 }); p.e(33, 24, 10, 10, L, { r: .7, s: s + 2, b: -.05 }); p.e(24, 13, 12, 12, L, { r: .7, s: s + 3, b: .04 }); })
 };
-const roca = (w, h, pal, s, ex) => spr(w, h, p => { p.e(w * .42, h * .62, w * .36, h * .36, pal, { r: .3, s }); p.e(w * .68, h * .72, w * .26, h * .25, pal, { r: .3, s: s + 1, b: -.06 }); p.e(w * .36, h * .4, w * .22, h * .24, pal, { r: .3, s: s + 2, b: .08 }); if (ex) ex(p, w, h); for (let x = 0; x < w; x++) p.d[(h - 1) * w + x] = 0; });
+const roca = (w, h, pal, s, ex) => spr(w, h, p => { p.e(w * .42, h * .62, w * .36, h * .36, pal, { r: .3, s }); p.e(w * .68, h * .72, w * .26, h * .25, pal, { r: .3, s: s + 1, b: -.06 }); p.e(w * .36, h * .4, w * .22, h * .24, pal, { r: .3, s: s + 2, b: .08 }); if (ex) ex(p, w, h); p.d.fill(0, (h - 1) * p.k * p.w); });
 const vetas = (pal, n, s) => (p, w, h) => { for (let i = 0; i < n; i++) { const x = w * (.15 + hash(i, s, 1) * .7), y = h * (.25 + hash(i, s, 2) * .6); if (p.g(x, y) && p.g(x + 2, y + 1)) p.e(x, y, 2.4 + hash(i, s, 3) * 1.6, 1.6, pal, { b: .1 }); } };
 const mata = (pal, frutas, o = {}) => s => spr(22, 20, p => { p.e(11, 12, 9, 7, pal, { r: .6, s }); if (frutas) for (let i = 0; i < 9; i++) { const x = 4 + hash(i, s, 6) * 14, y = 6 + hash(i, s, 7) * 11; if (p.g(x, y)) { p.r(x, y, 2, 2, frutas[2]); p.p(x, y, frutas[4]); } } });
 const flor = (tallo, f) => spr(12, 14, p => { p.l(6, 12, 5, 6, tallo[2]); p.l(6, 11, 9, 9, tallo[3]); p.l(6, 12, 3, 10, tallo[2]); f(p); });
@@ -356,8 +376,8 @@ const OBJ_SPR = {
   seta: () => spr(12, 13, p => { p.m(6, 11, 6, 7, 1.4, 1.2, PAL.lana); p.e(6, 5, 4.6, 3.2, PAL.rojo); p.p(4, 4, '#fff').p(7, 3, '#fff').p(8, 6, '#fff'); }), setaAzul: () => spr(12, 13, p => { p.m(6, 11, 6, 7, 1.4, 1.2, PAL.lana); p.e(6, 5, 4.6, 3.2, PAL.bruma); p.p(4, 4, '#fff').p(8, 5, '#fff'); }),
   diente: () => flor(PAL.hoja, p => { p.e(5.5, 4.5, 2.6, 2.4, PAL.oro); }), cardo: () => flor(PAL.pino, p => { p.e(5.5, 5, 2.4, 2.2, PAL.azul); p.r(4, 2, 1, 2, PAL.azul[4]).r(6, 2, 1, 2, PAL.azul[4]); }), zanahoriaS: () => flor(PAL.hoja, p => { p.e(3.5, 4, 2, 1.6, PAL.lana); p.e(8, 4, 2, 1.6, PAL.lana); }), naboS: () => flor(PAL.pantano, p => { p.e(4, 4, 2, 1.6, PAL.oro); p.e(8, 4.6, 2, 1.6, PAL.paja); }), cebollaS: () => flor(PAL.pino, p => { p.e(5.5, 4, 2.8, 2.6, PAL.morado); }),
   moraArtica: mata(['#3e4b2c', '#5c6b38', '#7f8d49', '#a3ae62', '#c8cf87'], PAL.ambar), cebadaS: () => spr(20, 22, p => { for (let i = 0; i < 7; i++) { const x = 3 + i * 2.2; p.l(x + 1, 20, x, 8, PAL.paja[2]); p.e(x, 6 + (i % 3), 1.2, 3.2, PAL.paja, { b: .1 }); } }), linoS: () => spr(20, 22, p => { for (let i = 0; i < 7; i++) { const x = 3 + i * 2.2; p.l(x + 1, 20, x, 7, PAL.pino[3]); p.r(x - 1, 5 + (i % 3), 2, 2, PAL.azul[4]); } }),
-  junco: s => spr(18, 24, p => { for (let i = 0; i < 6; i++) { const x = 3 + i * 2.2, h = 10 + hash(i, s, 2) * 9; p.l(x + 1, 22, x, 22 - h, PAL.pantano[3]); if (i % 2) p.e(x, 22 - h, 1.2, 2.6, PAL.cuero); } }),
-  hierba: s => spr(14, 9, p => { for (let i = 0; i < 6; i++) p.l(3 + i * 1.6, 8, 2 + i * 1.8 + (hash(i, s, 2) - .5) * 3, 2 + hash(i, s, 3) * 4, PAL.hoja[2 + (i % 3)]); }, null), hierbaP: s => spr(14, 12, p => { for (let i = 0; i < 7; i++) p.l(3 + i * 1.4, 11, 2 + i * 1.7 + (hash(i, s, 2) - .5) * 4, 1 + hash(i, s, 3) * 5, PAL.paja[2 + (i % 3)]); }, null), florecita: s => spr(8, 7, p => { p.p(4, 5, PAL.hoja[3]); p.r(3, 2, 2, 2, [PAL.oro[4], '#fff', PAL.rojo[4], PAL.azul[4]][s % 4]); p.p(4, 4, PAL.hoja[2]); }, null), helecho: s => spr(18, 12, p => { for (const a of [-7, -4, 0, 4, 7]) { p.l(9, 11, 9 + a, 4 + Math.abs(a) * .5, PAL.hojaO[3]); p.l(9 + a * .5, 8, 9 + a * .5 + 2, 6, PAL.hojaO[4]); } }, null),
+  junco: s => spr(18, 24, p => { for (let i = 0; i < 9; i++) { const x = 3 + i * 1.5, h = 10 + hash(i, s, 2) * 10; p.br(x, 23, h, (hash(i, s, 4) - .5) * 5, .9, PAL.pantano); if (i % 3 === 1) { p.m(x, 23 - h, x, 20 - h * .86, .9, .9, PAL.cuero); } } }),
+  hierba: s => spr(16, 13, p => { for (let i = 0; i < 13; i++) p.br(3 + i * .8, 12.6, 4 + hash(i, s, 2) * 7, (i - 6) * .5 + (hash(i, s, 3) - .5) * 3, .95, PAL.hoja); }, null), hierbaP: s => spr(18, 16, p => { for (let i = 0; i < 14; i++) { const h = 6 + hash(i, s, 2) * 8, c = (i - 7) * .5 + (hash(i, s, 3) - .5) * 3, x = 4 + i * .8; p.br(x, 15.6, h, c, .8, PAL.paja); if (i % 2) p.m(x + c, 15.6 - h, x + c * .8, 17.4 - h, .5, .6, PAL.paja, { b: .2 }); } }, null), florecita: s => spr(8, 7, p => { p.p(4, 5, PAL.hoja[3]); p.r(3, 2, 2, 2, [PAL.oro[4], '#fff', PAL.rojo[4], PAL.azul[4]][s % 4]); p.p(4, 4, PAL.hoja[2]); }, null), helecho: s => spr(18, 12, p => { for (const a of [-7, -4, 0, 4, 7]) { p.l(9, 11, 9 + a, 4 + Math.abs(a) * .5, PAL.hojaO[3]); p.l(9 + a * .5, 8, 9 + a * .5 + 2, 6, PAL.hojaO[4]); } }, null),
   geiser: () => roca(26, 18, PAL.barro, 3),
   // puntos de interés
   menhir: s => spr(26, 50, p => { p.poli([[4, 48], [22, 48], [20, 10], [14, 3], [7, 9]], (x, y) => PAL.piedra[clamp(Math.floor(4.2 - (x - 4) / 5 + (bayer(x, y) - .5) + (ruido(x / 3, y / 3, s) - .5) * 1.6), 0, 4)]); const R = '#8affe0'; const y = 17; [[12, y, 12, y + 14], [12, y, 16, y + 4], [12, y + 6, 16, y + 2], [12, y + 9, 9, y + 5], [12, y + 13, 16, y + 10]].slice(0, 3 + s % 3).forEach(l => p.l(...l, R)); for (let i = 0; i < 14; i++) p.p(5 + hash(i, s, 1) * 16, 38 + hash(i, s, 2) * 9, PAL.hoja[1 + i % 3]); }),
@@ -375,13 +395,13 @@ const OBJ_SPR = {
 };
 function sprCofre(w, m, abierto) { return spr(18, 16, p => { p.r(1, 6, 16, 9, w[2]); p.r(1, 14, 16, 1, w[1]); if (abierto) { p.r(1, 1, 16, 4, w[1]); p.r(2, 5, 14, 3, '#0c0a0e'); } else { p.r(1, 2, 16, 5, w[3]); p.r(1, 2, 16, 1, w[4]); p.r(1, 7, 16, 1, w[0]); p.r(7, 6, 4, 4, m[3]); p.p(8, 8, m[0]); } p.r(1, 2, 2, 13, m[1]); p.r(15, 2, 2, 13, m[1]); }); }
 // disolver en píxeles: n de 0 (entero) a 7 (casi nada)
-function disuelto(c, n) { const k = 'd' + n; if (c[k]) return c[k]; const o = lienzo(c.width, c.height), x = o.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), u = new Uint32Array(d.data.buffer); for (let i = 0; i < u.length; i++) if (hash((i % c.width) >> 0, (i / c.width) | 0, 31) * .6 + bayer(i % c.width, (i / c.width) | 0) * .4 < (n + .5) / 8) u[i] = 0; x.putImageData(d, 0, 0); return c[k] = o; }
+function disuelto(c, n) { const k = 'd' + n; if (c[k]) return c[k]; if (c.hd) { const o = lienzo(c.width, c.height); o.hd = disuelto(c.hd, n); return c[k] = o; } const o = lienzo(c.width, c.height), x = o.getContext('2d'); x.drawImage(c, 0, 0); const d = x.getImageData(0, 0, c.width, c.height), u = new Uint32Array(d.data.buffer); for (let i = 0; i < u.length; i++) if (hash((i % c.width) >> 0, (i / c.width) | 0, 31) * .6 + bayer(i % c.width, (i / c.width) | 0) * .4 < (n + .5) / 8) u[i] = 0; x.putImageData(d, 0, 0); return c[k] = o; }
 const sprObj = (k, v) => memo('o' + k + v, () => OBJ_SPR[k](v));
 
 // ---------- Iconos de objetos 16x16 ----------
 const IC = {
-  espada: (p, m) => { for (let i = 0; i < 9; i++) { p.p(5 + i, 9 - i, m[4]); p.p(6 + i, 9 - i, m[2]); p.p(5 + i, 10 - i, m[3]); } p.l(3, 8, 7, 12, PAL.oro[2]); p.l(2, 13, 4, 11, PAL.maderaO[3]); p.p(2, 13, PAL.oro[3]); },
-  cuchillo: (p, m) => { for (let i = 0; i < 6; i++) { p.p(6 + i, 8 - i, m[4]); p.p(7 + i, 8 - i, m[2]); } p.l(5, 8, 7, 10, m[1]); p.l(2, 12, 5, 9, PAL.cuero[3]); },
+  espada: (p, m) => { p.m(5.4, 10.6, 14.6, 1.4, 1.25, .5, m, { b: .12 }); p.m(5.6, 10.4, 13.6, 2.4, .28, .2, m, { b: -.3 }); p.m(2.2, 13.8, 5, 11, .75, .75, PAL.cuero); p.m(3.2, 8.4, 7.6, 12.8, .75, .75, PAL.oro); p.e(2, 14, 1.15, 1.15, PAL.oro, { b: .1 }); },
+  cuchillo: (p, m) => { p.m(6.6, 9.4, 12.6, 3.4, 1.2, .35, m, { b: .12 }); p.m(7, 9.4, 12, 4.4, .25, .15, m, { b: -.3 }); p.m(2.6, 13.4, 5.8, 10.2, .9, .85, PAL.cuero); p.m(5, 8.6, 7.4, 11, .6, .6, m, { b: -.15 }); },
   hacha: (p, m) => { p.m(3, 13, 11, 4, .9, .9, PAL.madera); p.poli([[7, 3], [12, 2], [15, 6], [13, 10], [9, 6]], (x, y) => m[clamp(x - y > 5 ? 2 : 3, 0, 4)]); p.l(14, 5, 13, 10, m[4]); },
   hachaG: (p, m) => { p.m(2, 14, 11, 4, .9, .9, PAL.maderaO); p.poli([[5, 1], [12, 1], [15, 5], [15, 11], [9, 6]], (x, y) => m[x - y > 5 ? 2 : 3]); p.l(15, 4, 14, 11, m[4]); p.l(5, 1, 10, 0, m[4]); },
   pico: (p, m) => { p.m(3, 13, 11, 4, .9, .9, PAL.madera); p.m(5, 3, 11, 4, .8, 1.4, m); p.m(11, 4, 13, 11, 1.4, .8, m); },
@@ -414,7 +434,7 @@ const IC = {
 };
 const iconoDe = (e) => memo('i' + e.join(), () => spr(16, 16, p => { const a = e.slice(1).map(v => PAL[v] || v); IC[e[0]](p, ...a); }));
 const _url = {};
-const urlDe = (c, k) => _url[k] || (_url[k] = c.toDataURL());
+const urlDe = (c, k) => _url[k] || (_url[k] = (c.hd || c).toDataURL());
 
 // ---------- Letra de píxeles para el mundo ----------
 const GL = {}; {

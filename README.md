@@ -6,6 +6,8 @@ Tiene diez biomas de la mitología nórdica: cinco en Midgard y cinco reinos a l
 
 El combate es exigente, al estilo de los juegos souls: esquivas, paradas, críticos, frascos que se rellenan al descansar y jefes con dos fases. Los números de dificultad están en `src/06c-dureza.js`.
 
+Todo el arte se dibuja por código, sin imágenes externas. En Ajustes se elige la calidad gráfica; en automático baja sola si el teléfono no alcanza fluidez.
+
 ## Instalar en Android
 
 1. Desde el teléfono, abre **Releases** en este repositorio.
